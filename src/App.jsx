@@ -240,15 +240,36 @@ export default function App() {
             position: "sticky",
             top: 16,
             zIndex: 10,
-            background: "#fff",
-            color: "#9a4a4a",
-            padding: "12px 16px",
-            borderRadius: 8,
-            border: "1px solid #ece2e0",
-            borderLeft: "3px solid #bc5c5c",
-            fontSize: 14,
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            background: "#fdeeee",
+            color: "#8a3a3a",
+            padding: "14px 18px",
+            borderRadius: 10,
+            border: "1px solid #f0cccc",
+            borderLeft: "5px solid #bc5c5c",
+            boxShadow: "0 6px 18px rgba(188, 92, 92, 0.18)",
+            fontSize: 15,
+            fontWeight: 600,
           }}
         >
+          <span
+            aria-hidden="true"
+            style={{
+              flexShrink: 0,
+              width: 20,
+              height: 20,
+              borderRadius: "50%",
+              background: "#bc5c5c",
+              color: "#fff",
+              fontSize: 13,
+              lineHeight: "20px",
+              textAlign: "center",
+            }}
+          >
+            ✓
+          </span>
           {status}
         </p>
       )}
@@ -354,7 +375,16 @@ export default function App() {
               onPick={pickSlot}
               pickedSlot={pickedSlot}
             />
-            <div style={{ minHeight: 24, marginTop: 10, fontSize: 14 }}>
+            <div
+              style={{
+                height: 44,
+                marginTop: 10,
+                fontSize: 14,
+                overflow: "hidden",
+                display: "flex",
+                alignItems: "center",
+              }}
+            >
               {hoveredMembers ? (
                 <span>
                   <strong>{hovered}</strong> 가능: {hoveredMembers.join(", ")}
