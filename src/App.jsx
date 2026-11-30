@@ -22,11 +22,11 @@ function hourLabel(startMin) {
 
 // 겹침 인원수에 따른 배경색 (히트맵)
 function heatColor(count, max) {
-  if (count <= 0) return "#fdf6f8";
+  if (count <= 0) return "#fdf4f4";
   const ratio = max > 0 ? count / max : 0;
-  // 연한 로제 -> 진한 버건디
-  const light = 93 - Math.round(ratio * 52); // 93% -> 41%
-  return `hsl(342, 55%, ${light}%)`;
+  // 연한 로즈 -> 진한 더스티 레드
+  const light = 92 - Math.round(ratio * 40); // 92% -> 52%
+  return `hsl(0, 42%, ${light}%)`;
 }
 
 export default function App() {
@@ -203,8 +203,8 @@ export default function App() {
         padding: "48px 20px",
         fontFamily: "'Baloo 2', system-ui, -apple-system, sans-serif",
         fontSize: 15,
-        color: "#4a2c34",
-        background: "linear-gradient(180deg, #fdf4f7 0%, #f6e7ec 100%)",
+        color: "#4a3434",
+        background: "linear-gradient(180deg, #fdf4f4 0%, #f6e4e4 100%)",
         minHeight: "100vh",
       }}
     >
@@ -214,9 +214,9 @@ export default function App() {
           padding: "30px 28px",
           borderRadius: 24,
           background:
-            "linear-gradient(135deg, #f3d3dd 0%, #e6aebf 55%, #d992a8 100%)",
-          border: "1px solid #e8c0cd",
-          boxShadow: "0 10px 28px rgba(123, 30, 59, 0.22)",
+            "linear-gradient(135deg, #f0cccc 0%, #e3a5a5 55%, #d98f8f 100%)",
+          border: "1px solid #e8bdbd",
+          boxShadow: "0 10px 28px rgba(188, 92, 92, 0.22)",
           textAlign: "center",
         }}
       >
@@ -226,12 +226,12 @@ export default function App() {
             lineHeight: 1.2,
             fontSize: 34,
             fontWeight: 700,
-            color: "#7b1e3b",
+            color: "#bc5c5c",
           }}
         >
           공강 메이트 찾기
         </h1>
-        <p style={{ color: "#7a3a4c", margin: 0, lineHeight: 1.6, fontSize: 15 }}>
+        <p style={{ color: "#8a4a4a", margin: 0, lineHeight: 1.6, fontSize: 15 }}>
           모두가 가능한 시간을 한눈에. 방을 만들고 ID를 공유한 뒤, 각자 가능한 시간을 체크하세요.
         </p>
       </header>
@@ -242,12 +242,12 @@ export default function App() {
             position: "sticky",
             top: 12,
             zIndex: 10,
-            background: "#f9ecf0",
-            color: "#7b1e3b",
+            background: "#faeaea",
+            color: "#bc5c5c",
             padding: "12px 16px",
             borderRadius: 8,
-            border: "1px solid #f0cbd8",
-            boxShadow: "0 4px 14px rgba(123, 30, 59, 0.2)",
+            border: "1px solid #f0cccc",
+            boxShadow: "0 4px 14px rgba(188, 92, 92, 0.2)",
             fontSize: 14,
           }}
         >
@@ -281,7 +281,7 @@ export default function App() {
           <p style={{ marginTop: 10 }}>
             현재 방: <strong>{roomTitle}</strong>{" "}
             {roomId && (
-              <span style={{ color: "#9a6a78" }}>
+              <span style={{ color: "#9a6a6a" }}>
                 (ID: <code>{roomId}</code>)
               </span>
             )}
@@ -306,7 +306,7 @@ export default function App() {
               내 시간표 저장 ({selected.length}칸)
             </button>
           </div>
-          <p style={{ fontSize: 15, color: "#9a6a78", marginTop: 0 }}>
+          <p style={{ fontSize: 15, color: "#9a6a6a", marginTop: 0 }}>
             칸을 클릭해 가능한 시간을 선택하세요. 다시 클릭하면 해제됩니다.
           </p>
           <ScheduleTable
@@ -320,7 +320,7 @@ export default function App() {
       <section style={cardStyle}>
         <h2 style={h2Style}>3. 전체 가능 시간 (겹침 현황)</h2>
         {maxCount <= 0 ? (
-          <p style={{ color: "#9a6a78" }}>
+          <p style={{ color: "#9a6a6a" }}>
             아직 저장된 시간표가 없어요. 방을 만들거나 불러온 뒤 시간표를 저장해보세요.
           </p>
         ) : (
@@ -335,13 +335,13 @@ export default function App() {
                   style={{
                     padding: "10px 14px",
                     marginBottom: 6,
-                    background: "#f9ecf0",
+                    background: "#faeaea",
                     borderRadius: 8,
                     fontSize: 14,
                   }}
                 >
-                  <strong style={{ color: "#7b1e3b" }}>{key}</strong>
-                  <span style={{ color: "#9a6a78" }}>
+                  <strong style={{ color: "#bc5c5c" }}>{key}</strong>
+                  <span style={{ color: "#9a6a6a" }}>
                     {" "}— {members.length ? members.join(", ") : "참여자 정보 없음"}
                   </span>
                 </li>
@@ -361,7 +361,7 @@ export default function App() {
                   <strong>{hovered}</strong> 가능: {hoveredMembers.join(", ")}
                 </span>
               ) : (
-                <span style={{ color: "#c2a1ad" }}>
+                <span style={{ color: "#c7a3a3" }}>
                   칸에 마우스를 올리면 가능한 사람이, 클릭하면 아래에서 신청을 보낼 수 있어요.
                 </span>
               )}
@@ -373,14 +373,14 @@ export default function App() {
       <section style={cardStyle}>
         <h2 style={h2Style}>4. 같이 밥 먹기 / 같이 공부하기 신청</h2>
         {!pickedSlot ? (
-          <p style={{ color: "#9a6a78" }}>
+          <p style={{ color: "#9a6a6a" }}>
             위 <strong>겹침 현황표에서 시간 칸을 클릭</strong>하면, 그 시간에 가능한 사람에게
             밥 먹기나 같이 공부를 신청할 수 있어요.
           </p>
         ) : (
           <>
             <p style={{ marginTop: 0 }}>
-              선택한 시간: <strong style={{ color: "#7b1e3b" }}>{pickedSlot}</strong>
+              선택한 시간: <strong style={{ color: "#bc5c5c" }}>{pickedSlot}</strong>
             </p>
             <p style={{ marginTop: 0 }}>
               이 시간에 가능한 사람: <strong>{pickedMembers.join(", ")}</strong>
@@ -405,14 +405,14 @@ export default function App() {
 
             <pre
               style={{
-                background: "#fdf6f8",
-                border: "1px solid #eed4dc",
+                background: "#fdf4f4",
+                border: "1px solid #ecd3d3",
                 borderRadius: 8,
                 padding: 12,
                 fontSize: 14,
                 whiteSpace: "pre-wrap",
                 fontFamily: "inherit",
-                color: "#4a2c34",
+                color: "#4a3434",
                 margin: "0 0 12px",
               }}
             >
@@ -422,7 +422,7 @@ export default function App() {
             <button type="button" onClick={copyInvite} style={primaryBtn}>
               {copied ? "복사됨!" : "신청 메시지 복사하기"}
             </button>
-            <p style={{ fontSize: 14, color: "#9a6a78", marginBottom: 0 }}>
+            <p style={{ fontSize: 14, color: "#9a6a6a", marginBottom: 0 }}>
               복사한 메시지를 단톡방·메신저에 붙여넣어 보내면 됩니다.
             </p>
           </>
@@ -447,7 +447,7 @@ function ScheduleTable({ mode, selected = [], onToggle, summary = {}, maxCount =
         <tbody>
           {SLOTS.map((startMin) => (
             <tr key={startMin}>
-              <td style={{ ...tdStyle, fontWeight: 600, whiteSpace: "nowrap", background: "#fdf6f8", color: "#8a5668" }}>
+              <td style={{ ...tdStyle, fontWeight: 600, whiteSpace: "nowrap", background: "#fdf4f4", color: "#8a5656" }}>
                 {hourLabel(startMin)}
               </td>
               {DAYS.map((day) => {
@@ -462,8 +462,8 @@ function ScheduleTable({ mode, selected = [], onToggle, summary = {}, maxCount =
                         ...tdStyle,
                         cursor: "pointer",
                         textAlign: "center",
-                        background: active ? "#8c2f4a" : "#fdf6f8",
-                        color: active ? "#fff" : "#e4c2cd",
+                        background: active ? "#a34a4a" : "#fdf4f4",
+                        color: active ? "#fff" : "#dcb3b3",
                         fontWeight: active ? 700 : 400,
                         userSelect: "none",
                       }}
@@ -484,10 +484,10 @@ function ScheduleTable({ mode, selected = [], onToggle, summary = {}, maxCount =
                       ...tdStyle,
                       textAlign: "center",
                       background: heatColor(count, maxCount),
-                      color: count > maxCount / 2 ? "#fff" : "#9a6a78",
+                      color: count > maxCount / 2 ? "#fff" : "#9a6a6a",
                       fontWeight: count > 0 ? 700 : 400,
                       cursor: count > 0 ? "pointer" : "default",
-                      outline: isPicked ? "3px solid #b5835a" : "none",
+                      outline: isPicked ? "3px solid #c79a5a" : "none",
                       outlineOffset: isPicked ? "-3px" : "0",
                     }}
                   >
@@ -504,12 +504,12 @@ function ScheduleTable({ mode, selected = [], onToggle, summary = {}, maxCount =
 }
 
 const cardStyle = {
-  border: "1px solid #efd6de",
+  border: "1px solid #efd7d7",
   borderRadius: 18,
   padding: 24,
   marginBottom: 20,
   background: "#ffffff",
-  boxShadow: "0 6px 20px rgba(123, 30, 59, 0.12)",
+  boxShadow: "0 6px 20px rgba(188, 92, 92, 0.14)",
 };
 
 const h2Style = {
@@ -517,17 +517,17 @@ const h2Style = {
   marginTop: 0,
   marginBottom: 16,
   fontWeight: 700,
-  color: "#7b1e3b",
+  color: "#bc5c5c",
 };
 
 const inputStyle = {
   flex: 1,
   padding: "10px 14px",
-  border: "1px solid #e4c2cd",
+  border: "1px solid #e4c2c2",
   borderRadius: 8,
   fontSize: 15,
   fontFamily: "inherit",
-  color: "#4a2c34",
+  color: "#4a3434",
   background: "#fff",
   boxSizing: "border-box",
   outline: "none",
@@ -535,7 +535,7 @@ const inputStyle = {
 
 const primaryBtn = {
   padding: "10px 20px",
-  background: "#8c2f4a",
+  background: "#bc5c5c",
   color: "#fff",
   border: "none",
   borderRadius: 8,
@@ -548,8 +548,8 @@ const primaryBtn = {
 const secondaryBtn = {
   padding: "10px 18px",
   background: "#fff",
-  color: "#8a5668",
-  border: "1px solid #e4c2cd",
+  color: "#8a5656",
+  border: "1px solid #e4c2c2",
   borderRadius: 8,
   cursor: "pointer",
   fontSize: 15,
@@ -558,16 +558,16 @@ const secondaryBtn = {
 };
 
 const thStyle = {
-  border: "1px solid #eed4dc",
+  border: "1px solid #ecd3d3",
   padding: 10,
-  background: "#fdf6f8",
-  color: "#8a5668",
+  background: "#fdf4f4",
+  color: "#8a5656",
   fontSize: 14,
   fontWeight: 600,
 };
 
 const tdStyle = {
-  border: "1px solid #eed4dc",
+  border: "1px solid #ecd3d3",
   padding: "8px 6px",
   fontSize: 13,
 };
