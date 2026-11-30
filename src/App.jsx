@@ -170,7 +170,7 @@ export default function App() {
       ? summary[pickedSlot].members
       : [];
 
-  const activityLabel = activity === "밥" ? "밥 약속" : "같이 공부";
+  const activityLabel = activity === "밥" ? "같이 밥 먹기" : "같이 공부하기";
 
   // 신청 메시지 (백엔드 없이 공유용 텍스트 생성)
   const inviteMessage = pickedSlot
@@ -239,11 +239,15 @@ export default function App() {
       {status && (
         <p
           style={{
+            position: "sticky",
+            top: 12,
+            zIndex: 10,
             background: "#fff0ea",
             color: "#d6453b",
             padding: "12px 16px",
             borderRadius: 8,
             border: "1px solid #ffcbbd",
+            boxShadow: "0 4px 14px rgba(229, 83, 61, 0.18)",
             fontSize: 14,
           }}
         >
@@ -367,7 +371,7 @@ export default function App() {
       </section>
 
       <section style={cardStyle}>
-        <h2 style={h2Style}>4. 밥 약속 / 같이 공부 신청</h2>
+        <h2 style={h2Style}>4. 같이 밥 먹기 / 같이 공부하기 신청</h2>
         {!pickedSlot ? (
           <p style={{ color: "#9c7b70" }}>
             위 <strong>겹침 현황표에서 시간 칸을 클릭</strong>하면, 그 시간에 가능한 사람에게
@@ -388,14 +392,14 @@ export default function App() {
                 onClick={() => { setActivity("밥"); setCopied(false); }}
                 style={activity === "밥" ? primaryBtn : secondaryBtn}
               >
-                밥 약속
+                같이 밥 먹기
               </button>
               <button
                 type="button"
                 onClick={() => { setActivity("공부"); setCopied(false); }}
                 style={activity === "공부" ? primaryBtn : secondaryBtn}
               >
-                같이 공부
+                같이 공부하기
               </button>
             </div>
 
