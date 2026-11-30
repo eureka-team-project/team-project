@@ -38,6 +38,9 @@ export default function App() {
   const [summary, setSummary] = useState({}); // { slotKey: { count, members } }
   const [status, setStatus] = useState("");
   const [hovered, setHovered] = useState(null); // 현재 마우스를 올린 slotKey
+  const [pickedSlot, setPickedSlot] = useState(null); // 신청하려고 클릭한 slotKey
+  const [activity, setActivity] = useState("밥"); // "밥" | "공부"
+  const [copied, setCopied] = useState(false);
 
   const maxCount = useMemo(() => {
     const counts = Object.values(summary).map((v) => v?.count ?? 0);
@@ -152,6 +155,40 @@ export default function App() {
       setStatus(`${nickname.trim()}님의 시간표(${selected.length}칸)를 저장했어요!`);
     } catch {
       setStatus("시간표 저장 중 오류가 났어요. 네트워크 상태를 확인해주세요.");
+    }
+  }
+
+  function pickSlot(key) {
+    const members = summary[key]?.members ?? [];
+    if (!members.length) return; // 아무도 없는 칸은 선택 안 함
+    setPickedSlot((prev) => (prev === key ? null : key));
+    setCopied(false);
+  }
+
+  const pickedMembers =
+    pickedSlot && summary[pickedSlot]?.members?.length
+      ? summary[pickedSlot].members
+      : [];
+
+  const activityLabel = activity === "밥" ? "밥 먹기" : "같이 공부";
+
+  // 신청 메시지 (백엔드 없이 공유용 텍스트 생성)
+  const inviteMessage = pickedSlot
+    ? `[${roomTitle || "모임"}] ${activityLabel} 신청!\n` +
+      `시간: ${pickedSlot}\n` +
+      `가능한 사람: ${pickedMembers.join(", ")}\n` +
+      (nickname.trim() ? `신청자: ${nickname.trim()}\n` : "") +
+      `이 시간에 ${activity === "밥" ? "같이 밥 먹어요!" : "같이 공부해요!"}`
+    : "";
+
+  async function copyInvite() {
+    if (!inviteMessage) return;
+    try {
+      await navigator.clipboard.writeText(inviteMessage);
+      setCopied(true);
+      setStatus("신청 메시지를 복사했어요! 단톡방에 붙여넣어 보내보세요.");
+    } catch {
+      setStatus("복사에 실패했어요. 메시지를 직접 선택해 복사해주세요.");
     }
   }
 
@@ -311,6 +348,8 @@ export default function App() {
               summary={summary}
               maxCount={maxCount}
               onHover={setHovered}
+              onPick={pickSlot}
+              pickedSlot={pickedSlot}
             />
             <div style={{ minHeight: 24, marginTop: 10, fontSize: 14 }}>
               {hoveredMembers ? (
@@ -319,10 +358,69 @@ export default function App() {
                 </span>
               ) : (
                 <span style={{ color: "#c0a79c" }}>
-                  칸에 마우스를 올리면 가능한 사람이 표시됩니다.
+                  칸에 마우스를 올리면 가능한 사람이, 클릭하면 아래에서 신청을 보낼 수 있어요.
                 </span>
               )}
             </div>
+          </>
+        )}
+      </section>
+
+      <section style={cardStyle}>
+        <h2 style={h2Style}>4. 밥 먹기 / 같이 공부 신청</h2>
+        {!pickedSlot ? (
+          <p style={{ color: "#9c7b70" }}>
+            위 <strong>겹침 현황표에서 시간 칸을 클릭</strong>하면, 그 시간에 가능한 사람에게
+            밥 먹기나 같이 공부를 신청할 수 있어요.
+          </p>
+        ) : (
+          <>
+            <p style={{ marginTop: 0 }}>
+              선택한 시간: <strong style={{ color: "#d6453b" }}>{pickedSlot}</strong>
+            </p>
+            <p style={{ marginTop: 0 }}>
+              이 시간에 가능한 사람: <strong>{pickedMembers.join(", ")}</strong>
+            </p>
+
+            <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                onClick={() => { setActivity("밥"); setCopied(false); }}
+                style={activity === "밥" ? primaryBtn : secondaryBtn}
+              >
+                밥 먹자
+              </button>
+              <button
+                type="button"
+                onClick={() => { setActivity("공부"); setCopied(false); }}
+                style={activity === "공부" ? primaryBtn : secondaryBtn}
+              >
+                같이 공부하자
+              </button>
+            </div>
+
+            <pre
+              style={{
+                background: "#fff8f4",
+                border: "1px solid #f0d9cf",
+                borderRadius: 8,
+                padding: 12,
+                fontSize: 14,
+                whiteSpace: "pre-wrap",
+                fontFamily: "inherit",
+                color: "#5c4a44",
+                margin: "0 0 12px",
+              }}
+            >
+              {inviteMessage}
+            </pre>
+
+            <button type="button" onClick={copyInvite} style={primaryBtn}>
+              {copied ? "복사됨!" : "신청 메시지 복사하기"}
+            </button>
+            <p style={{ fontSize: 14, color: "#9c7b70", marginBottom: 0 }}>
+              복사한 메시지를 단톡방·메신저에 붙여넣어 보내면 됩니다.
+            </p>
           </>
         )}
       </section>
@@ -330,7 +428,7 @@ export default function App() {
   );
 }
 
-function ScheduleTable({ mode, selected = [], onToggle, summary = {}, maxCount = 0, onHover }) {
+function ScheduleTable({ mode, selected = [], onToggle, summary = {}, maxCount = 0, onHover, onPick, pickedSlot }) {
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 520 }}>
@@ -371,11 +469,13 @@ function ScheduleTable({ mode, selected = [], onToggle, summary = {}, maxCount =
                   );
                 }
                 const count = summary[key]?.count ?? 0;
+                const isPicked = pickedSlot === key;
                 return (
                   <td
                     key={key}
                     onMouseEnter={() => onHover?.(key)}
                     onMouseLeave={() => onHover?.(null)}
+                    onClick={() => count > 0 && onPick?.(key)}
                     style={{
                       ...tdStyle,
                       textAlign: "center",
@@ -383,6 +483,8 @@ function ScheduleTable({ mode, selected = [], onToggle, summary = {}, maxCount =
                       color: count > maxCount / 2 ? "#fff" : "#9c7b70",
                       fontWeight: count > 0 ? 700 : 400,
                       cursor: count > 0 ? "pointer" : "default",
+                      outline: isPicked ? "3px solid #f59e0b" : "none",
+                      outlineOffset: isPicked ? "-3px" : "0",
                     }}
                   >
                     {count > 0 ? count : ""}
