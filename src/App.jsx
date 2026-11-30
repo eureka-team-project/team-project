@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 
 const API_BASE = "https://n64kgto9e6.execute-api.ap-southeast-2.amazonaws.com";
 const DAYS = ["월", "화", "수", "목", "금"];
@@ -111,12 +111,57 @@ export default function App() {
     }
   }
 
-  function toggleSlot(day, startMin) {
-    const key = slotKey(day, startMin);
-    setSelected((prev) =>
-      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
-    );
+  // --- 드래그(꾹 눌러 끌기)로 여러 칸 선택/해제 ---
+  const dragging = useRef(false); // 드래그 중인지
+  const dragMode = useRef("add"); // "add" = 칠하기, "remove" = 지우기
+
+  // 한 칸을 현재 드래그 모드에 맞게 적용
+  function applySlot(key) {
+    setSelected((prev) => {
+      const has = prev.includes(key);
+      if (dragMode.current === "add") {
+        return has ? prev : [...prev, key];
+      }
+      return has ? prev.filter((item) => item !== key) : prev;
+    });
   }
+
+  // 칸에서 mousedown: 드래그 시작 + 모드 결정(이미 선택된 칸이면 지우기, 아니면 칠하기)
+  function startPaint(day, startMin) {
+    const key = slotKey(day, startMin);
+    dragging.current = true;
+    dragMode.current = selected.includes(key) ? "remove" : "add";
+    applySlot(key);
+  }
+
+  // 드래그 중 다른 칸으로 진입하면 같은 모드로 적용
+  function paintEnter(day, startMin) {
+    if (!dragging.current) return;
+    applySlot(slotKey(day, startMin));
+  }
+
+  // 터치 드래그: 손가락 아래의 칸(data-slot)을 찾아 적용
+  function handleTouchMove(e) {
+    if (!dragging.current) return;
+    const t = e.touches[0];
+    if (!t) return;
+    const el = document.elementFromPoint(t.clientX, t.clientY);
+    const key = el?.closest?.("[data-slot]")?.getAttribute("data-slot");
+    if (key) applySlot(key);
+  }
+
+  // 드래그 종료는 문서 전체에서 감지 (칸 밖에서 손을 떼도 종료되도록)
+  useEffect(() => {
+    const end = () => {
+      dragging.current = false;
+    };
+    window.addEventListener("mouseup", end);
+    window.addEventListener("touchend", end);
+    return () => {
+      window.removeEventListener("mouseup", end);
+      window.removeEventListener("touchend", end);
+    };
+  }, []);
 
   function clearSelection() {
     setSelected([]);
@@ -326,12 +371,14 @@ export default function App() {
             </button>
           </div>
           <p style={{ fontSize: 15, color: "#8a7876", marginTop: 0 }}>
-            칸을 클릭해 가능한 시간을 선택하세요. 다시 클릭하면 해제됩니다.
+            칸을 클릭하거나, 꾹 누른 채 드래그하면 여러 칸을 한 번에 선택할 수 있어요. 다시 지나가면 해제됩니다.
           </p>
           <ScheduleTable
             mode="select"
             selected={selected}
-            onToggle={toggleSlot}
+            onPaintStart={startPaint}
+            onPaintEnter={paintEnter}
+            onTouchMove={handleTouchMove}
           />
         </form>
       </section>
@@ -462,7 +509,18 @@ export default function App() {
   );
 }
 
-function ScheduleTable({ mode, selected = [], onToggle, summary = {}, maxCount = 0, onHover, onPick, pickedSlot }) {
+function ScheduleTable({
+  mode,
+  selected = [],
+  onPaintStart,
+  onPaintEnter,
+  onTouchMove,
+  summary = {},
+  maxCount = 0,
+  onHover,
+  onPick,
+  pickedSlot,
+}) {
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 520 }}>
@@ -487,7 +545,18 @@ function ScheduleTable({ mode, selected = [], onToggle, summary = {}, maxCount =
                   return (
                     <td
                       key={key}
-                      onClick={() => onToggle(day, startMin)}
+                      data-slot={key}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        onPaintStart?.(day, startMin);
+                      }}
+                      onMouseEnter={() => onPaintEnter?.(day, startMin)}
+                      onTouchStart={(e) => {
+                        e.preventDefault();
+                        onPaintStart?.(day, startMin);
+                      }}
+                      onTouchMove={onTouchMove}
+                      onDragStart={(e) => e.preventDefault()}
                       style={{
                         ...tdStyle,
                         cursor: "pointer",
@@ -496,6 +565,7 @@ function ScheduleTable({ mode, selected = [], onToggle, summary = {}, maxCount =
                         color: active ? "#fff" : "#c9bebb",
                         fontWeight: active ? 600 : 400,
                         userSelect: "none",
+                        touchAction: "none",
                       }}
                     >
                       {active ? "가능" : ""}
