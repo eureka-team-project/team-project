@@ -52,7 +52,14 @@ export default function App() {
     if (maxCount <= 0) return [];
     return Object.entries(summary)
       .filter(([, v]) => (v?.count ?? 0) === maxCount)
-      .map(([key, v]) => ({ key, members: v?.members ?? [] }));
+      .map(([key, v]) => ({ key, members: v?.members ?? [] }))
+      .sort((a, b) => {
+        // "요일 HH:MM-HH:MM" → 월~금 요일 순, 같은 요일은 이른 시각 순
+        const [dayA, timeA = ""] = a.key.split(" ");
+        const [dayB, timeB = ""] = b.key.split(" ");
+        const di = DAYS.indexOf(dayA) - DAYS.indexOf(dayB);
+        return di !== 0 ? di : timeA.localeCompare(timeB);
+      });
   }, [summary, maxCount]);
 
   async function createRoom(e) {
