@@ -248,6 +248,9 @@ export default function App() {
     <div
       style={{
         maxWidth: 820,
+        width: "100%",
+        boxSizing: "border-box",
+        overflowY: "scroll",
         margin: "0 auto",
         padding: "64px 24px 80px",
         fontFamily:
