@@ -32,7 +32,6 @@ function heatColor(count, max) {
 export default function App() {
   const [roomName, setRoomName] = useState("");
   const [roomId, setRoomId] = useState("");
-  const [roomTitle, setRoomTitle] = useState("");
   const [nickname, setNickname] = useState("");
   const [selected, setSelected] = useState([]); // 내가 선택한 slotKey 목록
   const [summary, setSummary] = useState({}); // { slotKey: { count, members } }
@@ -79,7 +78,6 @@ export default function App() {
       }
       const id = data.roomId || data.id || "";
       setRoomId(id);
-      setRoomTitle(data.roomName || data.name || roomName.trim());
       setStatus(id ? `방을 만들었어요. 이 방 ID를 팀원에게 공유하세요: ${id}` : "방이 생성되었어요.");
       if (id) await loadRoom(id);
     } catch {
@@ -103,7 +101,6 @@ export default function App() {
         return;
       }
       setRoomId(id);
-      setRoomTitle(data.roomName || data.name || id);
       setSummary(data.summary && typeof data.summary === "object" ? data.summary : {});
 
       // 이미 저장해 둔 내 시간표가 있으면 선택 상태로 복원 (다른 브라우저에서도 동일하게 보이도록)
