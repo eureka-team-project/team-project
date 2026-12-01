@@ -575,7 +575,7 @@ function ScheduleTable({
                         touchAction: "none",
                       }}
                     >
-                      {active ? "가능" : ""}
+                      {""}
                     </td>
                   );
                 }
