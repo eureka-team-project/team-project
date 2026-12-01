@@ -348,14 +348,12 @@ export default function App() {
             방 불러오기
           </button>
         </div>
-        {roomTitle && (
+        {roomId && (
           <p style={{ marginTop: 10 }}>
-            현재 방: <strong>{roomTitle}</strong>{" "}
-            {roomId && (
-              <span style={{ color: "#8a7876" }}>
-                (ID: <code>{roomId}</code>)
-              </span>
-            )}
+            현재 방{" "}
+            <span style={{ color: "#8a7876" }}>
+              (ID: <code>{roomId}</code>)
+            </span>
           </p>
         )}
       </section>
