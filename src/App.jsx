@@ -46,6 +46,12 @@ export default function App() {
     return counts.length ? Math.max(...counts) : 0;
   }, [summary]);
 
+  const participants = useMemo(() => {
+    const s = new Set();
+    for (const v of Object.values(summary)) for (const m of v?.members ?? []) s.add(m);
+    return Array.from(s);
+  }, [summary]);
+
   // 가장 많이 겹치는 시간대 (최소 1명 이상). 각 항목에 참여자 이름도 함께 담는다.
   const bestSlots = useMemo(() => {
     if (maxCount <= 0) return [];
@@ -178,6 +184,12 @@ export default function App() {
       setStatus("복사에 실패했어요. 이 링크를 직접 공유하세요: " + url);
     }
   }
+  function selectAll() {
+    const all = [];
+    for (const day of DAYS) for (const m of SLOTS) all.push(slotKey(day, m));
+    setSelected(all);
+  }
+
   function clearSelection() {
     setSelected([]);
   }
@@ -379,6 +391,11 @@ export default function App() {
 
       <section style={cardStyle}>
         <h2 style={h2Style}>내 가능 시간 선택</h2>
+        {participants.length > 0 ? (
+          <p style={{ marginTop: 0, color: "#8a7876", fontSize: 14 }}>
+            현재 참여자 {participants.length}명: {participants.join(", ")}
+          </p>
+        ) : null}
         <form onSubmit={saveSchedule}>
           <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
             <input
@@ -387,6 +404,9 @@ export default function App() {
               onChange={(e) => setNickname(e.target.value)}
               style={{ ...inputStyle, flex: "1 1 200px" }}
             />
+            <button type="button" onClick={selectAll} style={secondaryBtn}>
+              전체 선택
+            </button>
             <button type="button" onClick={clearSelection} style={secondaryBtn}>
               선택 초기화
             </button>
