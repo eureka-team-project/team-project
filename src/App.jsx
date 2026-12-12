@@ -370,6 +370,9 @@ export default function App() {
             <span style={{ color: "#8a7876" }}>
               (ID: <code>{roomId}</code>)
             </span>
+            <button type="button" onClick={copyRoomLink} style={{ ...secondaryBtn, marginLeft: 8, padding: "4px 12px", fontSize: 13 }}>
+              방 ID 링크 복사
+            </button>
           </p>
         )}
       </section>
