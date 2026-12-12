@@ -167,6 +167,17 @@ export default function App() {
     };
   }, []);
 
+  async function copyRoomLink() {
+    if (!roomId) return;
+    const url = window.location.origin + window.location.pathname + "?room=" + encodeURIComponent(roomId);
+    const text = "[공강 메이트 찾기] 방에 참여해 주세요!\n방 ID: " + roomId + "\n접속 링크: " + url;
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus("방 ID와 접속 링크를 복사했어요. 친구에게 붙여넣어 공유하세요!");
+    } catch {
+      setStatus("복사에 실패했어요. 이 링크를 직접 공유하세요: " + url);
+    }
+  }
   function clearSelection() {
     setSelected([]);
   }
@@ -241,6 +252,11 @@ export default function App() {
     }
   }
 
+  useEffect(() => {
+    const rid = new URLSearchParams(window.location.search).get("room");
+    if (rid) loadRoom(rid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const hoveredMembers =
     hovered && summary[hovered]?.members?.length ? summary[hovered].members : null;
 
