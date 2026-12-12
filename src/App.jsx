@@ -196,8 +196,12 @@ export default function App() {
 
   async function saveSchedule(e) {
     e.preventDefault();
-    if (!roomId.trim() || !nickname.trim()) {
-      setStatus("방 ID와 닉네임을 입력해주세요.");
+    if (!roomId.trim()) {
+      setStatus("먼저 방을 만들거나 방 ID로 불러온 뒤 저장해 주세요.");
+      return;
+    }
+    if (!nickname.trim()) {
+      setStatus("닉네임을 입력해 주세요.");
       return;
     }
     if (selected.length === 0) {
