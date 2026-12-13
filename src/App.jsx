@@ -40,6 +40,7 @@ export default function App() {
   const [pickedSlot, setPickedSlot] = useState(null); // 신청하려고 클릭한 slotKey
   const [activity, setActivity] = useState("밥"); // "밥" | "공부"
   const [copied, setCopied] = useState(false);
+  const [minPeople, setMinPeople] = useState(1); // 겹침 필터 기준 인원
 
   const maxCount = useMemo(() => {
     const counts = Object.values(summary).map((v) => v?.count ?? 0);
@@ -52,20 +53,26 @@ export default function App() {
     return Array.from(s);
   }, [summary]);
 
-  // 가장 많이 겹치는 시간대 (최소 1명 이상). 각 항목에 참여자 이름도 함께 담는다.
+  // 방에 저장된 전체 참여자 수 (= 어떤 칸이든 가질 수 있는 최대 인원)
+  const totalMembers = participants.length || maxCount;
+
+  // 요일순 정렬 비교 ("요일 HH:MM-HH:MM" → 월~금, 같은 요일은 이른 시각 순)
+  function sortByDayTime(aKey, bKey) {
+    const [dayA, timeA = ""] = aKey.split(" ");
+    const [dayB, timeB = ""] = bKey.split(" ");
+    const di = DAYS.indexOf(dayA) - DAYS.indexOf(dayB);
+    return di !== 0 ? di : timeA.localeCompare(timeB);
+  }
+
+  // 필터 기준(minPeople) 이상 겹치는 시간대. 각 항목에 인원수·참여자 이름을 담는다.
   const bestSlots = useMemo(() => {
     if (maxCount <= 0) return [];
+    const threshold = Math.min(minPeople, maxCount);
     return Object.entries(summary)
-      .filter(([, v]) => (v?.count ?? 0) === maxCount)
-      .map(([key, v]) => ({ key, members: v?.members ?? [] }))
-      .sort((a, b) => {
-        // "요일 HH:MM-HH:MM" → 월~금 요일 순, 같은 요일은 이른 시각 순
-        const [dayA, timeA = ""] = a.key.split(" ");
-        const [dayB, timeB = ""] = b.key.split(" ");
-        const di = DAYS.indexOf(dayA) - DAYS.indexOf(dayB);
-        return di !== 0 ? di : timeA.localeCompare(timeB);
-      });
-  }, [summary, maxCount]);
+      .filter(([, v]) => (v?.count ?? 0) >= threshold)
+      .map(([key, v]) => ({ key, count: v?.count ?? 0, members: v?.members ?? [] }))
+      .sort((a, b) => b.count - a.count || sortByDayTime(a.key, b.key));
+  }, [summary, maxCount, minPeople]);
 
   async function createRoom(e) {
     e.preventDefault();
@@ -194,6 +201,40 @@ export default function App() {
     setSelected([]);
   }
 
+  // 저장해 둔 내 시간표를 닉네임 기준으로 불러와 선택 상태로 복원 (수정 후 재저장용)
+  async function loadMySchedule() {
+    const id = roomId.trim();
+    const me = nickname.trim();
+    if (!id || !me) {
+      setStatus("방 ID와 닉네임을 입력한 뒤 불러오기를 눌러주세요.");
+      return;
+    }
+    setStatus("내 시간표 불러오는 중...");
+    try {
+      const res = await fetch(`${API_BASE}/rooms/${encodeURIComponent(id)}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatus(
+          res.status === 404
+            ? "그런 방 ID를 찾을 수 없어요. ID를 다시 확인해주세요."
+            : data.message || "방 정보를 불러오지 못했어요."
+        );
+        return;
+      }
+      setSummary(data.summary && typeof data.summary === "object" ? data.summary : {});
+      const mine = data.schedules && Array.isArray(data.schedules[me]) ? data.schedules[me] : null;
+      if (mine && mine.length) {
+        setSelected(mine);
+        setStatus(`${me}님의 저장된 시간표(${mine.length}칸)를 불러왔어요. 수정 후 다시 저장하세요.`);
+      } else {
+        setSelected([]);
+        setStatus(`${me}님으로 저장된 시간표가 없어요. 새로 선택해 저장해주세요.`);
+      }
+    } catch {
+      setStatus("내 시간표를 불러오지 못했어요. 네트워크 상태를 확인해주세요.");
+    }
+  }
+
   async function saveSchedule(e) {
     e.preventDefault();
     if (!roomId.trim()) {
@@ -236,7 +277,12 @@ export default function App() {
 
   function pickSlot(key) {
     const members = summary[key]?.members ?? [];
-    if (!members.length) return; // 아무도 없는 칸은 선택 안 함
+    if (!members.length) {
+      // 아무도 없는 칸: 선택하지 않고 안내만 표시
+      setPickedSlot(null);
+      setStatus("이 시간엔 아직 가능한 사람이 없어요. 색이 칠해진 칸을 선택해주세요.");
+      return;
+    }
     setPickedSlot((prev) => (prev === key ? null : key));
     setCopied(false);
   }
@@ -248,13 +294,19 @@ export default function App() {
 
   const activityLabel = activity === "밥" ? "같이 밥 먹기" : "같이 공부하기";
 
-  // 신청 메시지 (백엔드 없이 공유용 텍스트 생성)
+  // 방 접속 링크 (쿼리 파라미터 ?room= 포함)
+  const roomLink = roomId
+    ? `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomId)}`
+    : "";
+
+  // 신청 메시지 (백엔드 없이 공유용 텍스트 생성). 방 ID·접속 링크도 함께 담는다.
   const inviteMessage = pickedSlot
     ? `[공강 메이트 찾기] ${activityLabel} 신청!\n` +
       `시간: ${pickedSlot}\n` +
       `가능한 사람: ${pickedMembers.join(", ")}\n` +
       (nickname.trim() ? `신청자: ${nickname.trim()}\n` : "") +
-      `이 시간에 ${activity === "밥" ? "같이 식사해요." : "같이 공부해요."}`
+      `이 시간에 ${activity === "밥" ? "같이 식사해요." : "같이 공부해요."}\n` +
+      (roomId ? `\n방 ID: ${roomId}\n접속 링크: ${roomLink}` : "")
     : "";
 
   async function copyInvite() {
@@ -408,6 +460,9 @@ export default function App() {
               onChange={(e) => setNickname(e.target.value)}
               style={{ ...inputStyle, flex: "1 1 200px" }}
             />
+            <button type="button" onClick={loadMySchedule} style={secondaryBtn}>
+              내 시간표 불러오기
+            </button>
             <button type="button" onClick={selectAll} style={secondaryBtn}>
               전체 선택
             </button>
@@ -420,6 +475,10 @@ export default function App() {
           </div>
           <p style={{ fontSize: 15, color: "#8a7876", marginTop: 0 }}>
             칸을 클릭하거나, 꾹 누른 채 드래그하면 여러 칸을 한 번에 선택할 수 있어요. 다시 지나가면 해제됩니다.
+            <br />
+            <span style={{ color: "#c7a3a3" }}>
+              이미 저장한 적이 있다면, 닉네임을 입력하고 <strong>내 시간표 불러오기</strong>를 누른 뒤 수정해 다시 저장하세요.
+            </span>
           </p>
           <ScheduleTable
             mode="select"
@@ -439,11 +498,44 @@ export default function App() {
           </p>
         ) : (
           <>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                marginBottom: 14,
+                flexWrap: "wrap",
+              }}
+            >
+              <span style={{ fontSize: 14, color: "#8a7876" }}>표시 기준:</span>
+              {Array.from({ length: totalMembers }, (_, i) => i + 1).map((n) => {
+                const active = minPeople === n;
+                const isAll = n === totalMembers && totalMembers > 1;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setMinPeople(n)}
+                    style={active ? filterBtnActive : filterBtn}
+                  >
+                    {isAll ? `전원(${n}명)` : `${n}명 이상`}
+                  </button>
+                );
+              })}
+            </div>
             <p style={{ marginTop: 0 }}>
-              가장 많이 겹치는 시간 — <strong>{maxCount}명</strong>이 가능해요:
+              {minPeople >= totalMembers && totalMembers > 1
+                ? "전원 가능한 시간"
+                : `${minPeople}명 이상 가능한 시간`}{" "}
+              — <strong>{bestSlots.length}개</strong> 시간대 (최다 {maxCount}명):
             </p>
+            {bestSlots.length === 0 && (
+              <p style={{ color: "#8a7876", marginTop: 0 }}>
+                이 기준을 만족하는 시간대가 없어요. 기준 인원을 낮춰보세요.
+              </p>
+            )}
             <ul style={{ margin: "0 0 14px", paddingLeft: 0, listStyle: "none" }}>
-              {bestSlots.map(({ key, members }) => (
+              {bestSlots.map(({ key, count, members }) => (
                 <li
                   key={key}
                   style={{
@@ -457,7 +549,7 @@ export default function App() {
                 >
                   <strong style={{ color: "#bc5c5c" }}>{key}</strong>
                   <span style={{ color: "#8a7876" }}>
-                    {" "}— {members.length ? members.join(", ") : "참여자 정보 없음"}
+                    {" "}({count}명) — {members.length ? members.join(", ") : "참여자 정보 없음"}
                   </span>
                 </li>
               ))}
@@ -627,14 +719,14 @@ function ScheduleTable({
                     key={key}
                     onMouseEnter={() => onHover?.(key)}
                     onMouseLeave={() => onHover?.(null)}
-                    onClick={() => count > 0 && onPick?.(key)}
+                    onClick={() => onPick?.(key)}
                     style={{
                       ...tdStyle,
                       textAlign: "center",
                       background: heatColor(count, maxCount),
                       color: count > maxCount / 2 ? "#fff" : "#8a7876",
                       fontWeight: count > 0 ? 700 : 400,
-                      cursor: count > 0 ? "pointer" : "default",
+                      cursor: "pointer",
                       outline: isPicked ? "2px solid #8a3a3a" : "none",
                       outlineOffset: isPicked ? "-2px" : "0",
                     }}
@@ -703,6 +795,26 @@ const secondaryBtn = {
   fontSize: 14,
   fontWeight: 500,
   fontFamily: "inherit",
+};
+
+const filterBtn = {
+  padding: "6px 12px",
+  background: "#fff",
+  color: "#8a7876",
+  border: "1px solid #ddd2cf",
+  borderRadius: 999,
+  cursor: "pointer",
+  fontSize: 13,
+  fontWeight: 500,
+  fontFamily: "inherit",
+};
+
+const filterBtnActive = {
+  ...filterBtn,
+  background: "#bc5c5c",
+  color: "#fff",
+  border: "1px solid #bc5c5c",
+  fontWeight: 600,
 };
 
 const thStyle = {
