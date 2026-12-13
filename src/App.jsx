@@ -372,10 +372,18 @@ export default function App() {
 
       {status && (
         <p
+          role="status"
+          aria-live="polite"
           style={{
-            position: "sticky",
-            top: 16,
-            zIndex: 10,
+            position: "fixed",
+            left: "50%",
+            bottom: 24,
+            transform: "translateX(-50%)",
+            zIndex: 1000,
+            width: "calc(100% - 48px)",
+            maxWidth: 520,
+            boxSizing: "border-box",
+            margin: 0,
             display: "flex",
             alignItems: "center",
             gap: 10,
@@ -385,7 +393,7 @@ export default function App() {
             borderRadius: 10,
             border: "1px solid #f0cccc",
             borderLeft: "5px solid #bc5c5c",
-            boxShadow: "0 6px 18px rgba(188, 92, 92, 0.18)",
+            boxShadow: "0 8px 24px rgba(188, 92, 92, 0.28)",
             fontSize: 15,
             fontWeight: 600,
           }}
