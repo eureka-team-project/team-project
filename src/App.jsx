@@ -20,19 +20,18 @@ function hourLabel(startMin) {
   return `${formatTime(startMin)}-${formatTime(startMin + 30)}`;
 }
 
-// 겹침 인원수에 따른 배경색 (히트맵)
+// 겹침 인원수에 따른 배경색 (히트맵) — 더스티 레드 계열
 function heatColor(count, max) {
   if (count <= 0) return "#fff";
   const ratio = max > 0 ? count / max : 0;
-  // 연한 로즈 -> 진한 더스티 레드
-  const light = 93 - Math.round(ratio * 41); // 93% -> 52%
-  return `hsl(2, 38%, ${light}%)`;
+  const light = 94 - Math.round(ratio * 42); // 94% -> 52%
+  return `hsl(3, 62%, ${light}%)`;
 }
 
 const STEPS = [
-  { id: "room", label: "1. 방 만들기" },
-  { id: "time", label: "2. 가능 시간 입력" },
-  { id: "overlap", label: "3. 겹치는 시간 확인" },
+  { id: "room", label: "방 만들기" },
+  { id: "time", label: "시간 입력" },
+  { id: "overlap", label: "겹치는 시간" },
 ];
 
 export default function App() {
@@ -48,7 +47,7 @@ export default function App() {
   const [activity, setActivity] = useState("밥"); // "밥" | "공부"
   const [copied, setCopied] = useState(false);
   const [minPeople, setMinPeople] = useState(1); // 겹침 필터 기준 인원
-  const [myLoadedNick, setMyLoadedNick] = useState(""); // '내 시간표 불러오기'로 확인한 내 닉네임(이 이름은 덮어쓰기 허용)
+  const [myLoadedNick, setMyLoadedNick] = useState(""); // '내 시간표 불러오기'로 확인한 내 닉네임
 
   const maxCount = useMemo(() => {
     const counts = Object.values(summary).map((v) => v?.count ?? 0);
@@ -61,10 +60,8 @@ export default function App() {
     return Array.from(s);
   }, [summary]);
 
-  // 방에 저장된 전체 참여자 수 (= 어떤 칸이든 가질 수 있는 최대 인원)
   const totalMembers = participants.length || maxCount;
 
-  // 요일순 정렬 비교 ("요일 HH:MM-HH:MM" → 월~금, 같은 요일은 이른 시각 순)
   function sortByDayTime(aKey, bKey) {
     const [dayA, timeA = ""] = aKey.split(" ");
     const [dayB, timeB = ""] = bKey.split(" ");
@@ -72,7 +69,6 @@ export default function App() {
     return di !== 0 ? di : timeA.localeCompare(timeB);
   }
 
-  // 필터 기준(minPeople) 이상 겹치는 시간대. 각 항목에 인원수·참여자 이름을 담는다.
   const bestSlots = useMemo(() => {
     if (maxCount <= 0) return [];
     const threshold = Math.min(minPeople, maxCount);
@@ -102,7 +98,7 @@ export default function App() {
       setStatus(id ? `방을 만들었어요. 이 방 ID를 팀원에게 공유하세요: ${id}` : "방이 생성되었어요.");
       if (id) {
         await loadRoom(id);
-        setStep("time"); // 방 생성 후 자동으로 시간 입력 단계로
+        setStep("time");
       }
     } catch {
       setStatus("방 생성 중 오류가 났어요.");
@@ -126,13 +122,10 @@ export default function App() {
       }
       setRoomId(id);
       setSummary(data.summary && typeof data.summary === "object" ? data.summary : {});
-
-      // 이미 저장해 둔 내 시간표가 있으면 선택 상태로 복원 (다른 브라우저에서도 동일하게 보이도록)
       const me = nickname.trim();
       if (me && data.schedules && Array.isArray(data.schedules[me])) {
         setSelected(data.schedules[me]);
       }
-
       setStatus("불러오기 완료!");
     } catch {
       setStatus("방 정보를 불러오지 못했어요. 네트워크 상태를 확인해주세요.");
@@ -140,10 +133,9 @@ export default function App() {
   }
 
   // --- 드래그(꾹 눌러 끌기)로 여러 칸 선택/해제 ---
-  const dragging = useRef(false); // 드래그 중인지
-  const dragMode = useRef("add"); // "add" = 칠하기, "remove" = 지우기
+  const dragging = useRef(false);
+  const dragMode = useRef("add");
 
-  // 한 칸을 현재 드래그 모드에 맞게 적용
   function applySlot(key) {
     setSelected((prev) => {
       const has = prev.includes(key);
@@ -154,7 +146,6 @@ export default function App() {
     });
   }
 
-  // 칸에서 mousedown: 드래그 시작 + 모드 결정(이미 선택된 칸이면 지우기, 아니면 칠하기)
   function startPaint(day, startMin) {
     const key = slotKey(day, startMin);
     dragging.current = true;
@@ -162,13 +153,11 @@ export default function App() {
     applySlot(key);
   }
 
-  // 드래그 중 다른 칸으로 진입하면 같은 모드로 적용
   function paintEnter(day, startMin) {
     if (!dragging.current) return;
     applySlot(slotKey(day, startMin));
   }
 
-  // 터치 드래그: 손가락 아래의 칸(data-slot)을 찾아 적용
   function handleTouchMove(e) {
     if (!dragging.current) return;
     const t = e.touches[0];
@@ -178,7 +167,6 @@ export default function App() {
     if (key) applySlot(key);
   }
 
-  // 드래그 종료는 문서 전체에서 감지 (칸 밖에서 손을 떼도 종료되도록)
   useEffect(() => {
     const end = () => {
       dragging.current = false;
@@ -202,6 +190,7 @@ export default function App() {
       setStatus("복사에 실패했어요. 이 링크를 직접 공유하세요: " + url);
     }
   }
+
   function selectAll() {
     const all = [];
     for (const day of DAYS) for (const m of SLOTS) all.push(slotKey(day, m));
@@ -212,7 +201,6 @@ export default function App() {
     setSelected([]);
   }
 
-  // 저장해 둔 내 시간표를 닉네임 기준으로 불러와 선택 상태로 복원 (수정 후 재저장용)
   async function loadMySchedule() {
     const id = roomId.trim();
     const me = nickname.trim();
@@ -236,7 +224,7 @@ export default function App() {
       const mine = data.schedules && Array.isArray(data.schedules[me]) ? data.schedules[me] : null;
       if (mine && mine.length) {
         setSelected(mine);
-        setMyLoadedNick(me); // 이 닉네임은 '내 것'이므로 저장 시 중복으로 막지 않음
+        setMyLoadedNick(me);
         setStatus(`${me}님의 저장된 시간표(${mine.length}칸)를 불러왔어요. 수정 후 다시 저장하세요.`);
       } else {
         setSelected([]);
@@ -258,7 +246,6 @@ export default function App() {
       setStatus("닉네임을 입력해 주세요.");
       return;
     }
-    // 중복 닉네임 방지: 이미 저장된 참여자와 같은 이름인데 '내 시간표 불러오기'로 확인한 본인이 아니면 막는다
     if (participants.includes(me) && me !== myLoadedNick) {
       setStatus(`'${me}' 닉네임은 이미 사용 중이에요. 다른 닉네임을 쓰거나, 본인이라면 '내 시간표 불러오기'로 불러온 뒤 수정해주세요.`);
       return;
@@ -287,7 +274,7 @@ export default function App() {
       } else {
         await loadRoom(roomId.trim());
       }
-      setMyLoadedNick(me); // 저장한 이 닉네임은 이제 '내 것'이므로 재저장 시 중복으로 막지 않음
+      setMyLoadedNick(me);
       setStatus(`${me}님의 시간표(${selected.length}칸)를 저장했어요!`);
     } catch {
       setStatus("시간표 저장 중 오류가 났어요. 네트워크 상태를 확인해주세요.");
@@ -297,7 +284,6 @@ export default function App() {
   function pickSlot(key) {
     const members = summary[key]?.members ?? [];
     if (!members.length) {
-      // 아무도 없는 칸: 선택하지 않고 안내만 표시
       setPickedSlot(null);
       setStatus("이 시간엔 아직 가능한 사람이 없어요. 색이 칠해진 칸을 선택해주세요.");
       return;
@@ -313,12 +299,10 @@ export default function App() {
 
   const activityLabel = activity === "밥" ? "같이 밥 먹기" : "같이 공부하기";
 
-  // 방 접속 링크 (쿼리 파라미터 ?room= 포함)
   const roomLink = roomId
     ? `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomId)}`
     : "";
 
-  // 신청 메시지 (백엔드 없이 공유용 텍스트 생성). 방 ID·접속 링크도 함께 담는다.
   const inviteMessage = pickedSlot
     ? `[공강 메이트 찾기] ${activityLabel} 신청!\n` +
       `시간: ${pickedSlot}\n` +
@@ -343,386 +327,269 @@ export default function App() {
     const rid = new URLSearchParams(window.location.search).get("room");
     if (rid) {
       loadRoom(rid);
-      setStep("time"); // 공유 링크로 들어오면 바로 시간 입력 단계부터
+      setStep("time");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
   const hoveredMembers =
     hovered && summary[hovered]?.members?.length ? summary[hovered].members : null;
 
   return (
-    <div
-      style={{
-        maxWidth: 820,
-        width: "100%",
-        boxSizing: "border-box",
-        overflowY: "scroll",
-        margin: "0 auto",
-        padding: "64px 24px 80px",
-        fontFamily:
-          "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
-        fontSize: 15,
-        lineHeight: 1.6,
-        color: "#33292a",
-        background: "#faf8f7",
-        minHeight: "100vh",
-      }}
-    >
-      <header
-        style={{
-          marginBottom: 24,
-          paddingBottom: 24,
-          borderBottom: "1px solid #ece2e0",
-        }}
-      >
-        <h1
-          style={{
-            margin: "0 0 6px",
-            lineHeight: 1.2,
-            fontSize: 30,
-            fontWeight: 600,
-            letterSpacing: "-0.02em",
-            color: "#bc5c5c",
-          }}
-        >
-          공강 메이트 찾기
-        </h1>
-        <p style={{ color: "#8a7876", margin: 0, fontSize: 15 }}>
-          모두가 가능한 시간을 한눈에. 방을 만들고 ID를 공유한 뒤, 각자 가능한 시간을 체크하세요
-        </p>
-      </header>
+    <div style={pageStyle}>
+      <div style={shellStyle}>
+        <header style={{ marginBottom: 28 }}>
+          <div style={logoBadge}>공강 메이트</div>
+          <h1 style={titleStyle}>언제 다 같이 만날까?</h1>
+          <p style={subtitleStyle}>
+            방을 만들어 링크를 공유하고, 각자 가능한 시간을 체크하면 겹치는 시간이 한눈에 보여요.
+          </p>
+        </header>
 
-      {/* 단계 탭 */}
-      <nav style={{ display: "flex", gap: 8, marginBottom: 24, flexWrap: "wrap" }}>
-        {STEPS.map((s) => {
-          const active = step === s.id;
-          const disabled = s.id !== "room" && !roomId;
-          return (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => !disabled && setStep(s.id)}
-              disabled={disabled}
-              style={{
-                flex: "1 1 auto",
-                padding: "12px 14px",
-                borderRadius: 10,
-                border: active ? "1px solid #bc5c5c" : "1px solid #ddd2cf",
-                background: active ? "#bc5c5c" : "#fff",
-                color: active ? "#fff" : disabled ? "#c9bebb" : "#5c4e4c",
-                fontSize: 14,
-                fontWeight: 600,
-                fontFamily: "inherit",
-                cursor: disabled ? "not-allowed" : "pointer",
-              }}
-            >
-              {s.label}
-            </button>
-          );
-        })}
-      </nav>
-
-      {status && (
-        <p
-          role="status"
-          aria-live="polite"
-          style={{
-            position: "fixed",
-            left: "50%",
-            bottom: 24,
-            transform: "translateX(-50%)",
-            zIndex: 1000,
-            width: "calc(100% - 48px)",
-            maxWidth: 520,
-            boxSizing: "border-box",
-            margin: 0,
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            background: "#fdeeee",
-            color: "#8a3a3a",
-            padding: "14px 18px",
-            borderRadius: 10,
-            border: "1px solid #f0cccc",
-            borderLeft: "5px solid #bc5c5c",
-            boxShadow: "0 8px 24px rgba(188, 92, 92, 0.28)",
-            fontSize: 15,
-            fontWeight: 600,
-          }}
-        >
-          <span
-            aria-hidden="true"
-            style={{
-              flexShrink: 0,
-              width: 20,
-              height: 20,
-              borderRadius: "50%",
-              background: "#bc5c5c",
-              color: "#fff",
-              fontSize: 13,
-              lineHeight: "20px",
-              textAlign: "center",
-            }}
-          >
-            ✓
-          </span>
-          {status}
-        </p>
-      )}
-
-      {/* 1단계: 방 만들기 / 불러오기 */}
-      {step === "room" && (
-        <section style={cardStyle}>
-          <h2 style={h2Style}>방 만들기 / 불러오기</h2>
-          <form onSubmit={createRoom} style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-            <input
-              placeholder="방 이름 (예: OO조 회의)"
-              value={roomName}
-              onChange={(e) => setRoomName(e.target.value)}
-              style={inputStyle}
-            />
-            <button type="submit" style={primaryBtn}>방 생성</button>
-          </form>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input
-              placeholder="불러올 방 ID 입력"
-              value={roomId}
-              onChange={(e) => setRoomId(e.target.value)}
-              style={inputStyle}
-            />
-            <button type="button" onClick={() => loadRoom()} style={secondaryBtn}>
-              방 불러오기
-            </button>
-          </div>
-          {roomId && (
-            <>
-              <p style={{ marginTop: 10 }}>
-                현재 방{" "}
-                <span style={{ color: "#8a7876" }}>
-                  (ID: <code>{roomId}</code>)
-                </span>
-                <button type="button" onClick={copyRoomLink} style={{ ...secondaryBtn, marginLeft: 8, padding: "4px 12px", fontSize: 13 }}>
-                  방 ID 링크 복사
-                </button>
-              </p>
-              <button type="button" onClick={() => setStep("time")} style={{ ...primaryBtn, marginTop: 6 }}>
-                다음: 가능 시간 입력 →
+        {/* 단계 탭 */}
+        <nav style={tabBarStyle}>
+          {STEPS.map((s, i) => {
+            const active = step === s.id;
+            const disabled = s.id !== "room" && !roomId;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => !disabled && setStep(s.id)}
+                disabled={disabled}
+                style={{
+                  ...tabBtn,
+                  ...(active ? tabBtnActive : null),
+                  ...(disabled ? tabBtnDisabled : null),
+                }}
+              >
+                <span style={{ ...tabNum, ...(active ? tabNumActive : null) }}>{i + 1}</span>
+                {s.label}
               </button>
-            </>
-          )}
-        </section>
-      )}
+            );
+          })}
+        </nav>
 
-      {/* 2단계: 내 가능 시간 선택 */}
-      {step === "time" && (
-        <section style={cardStyle}>
-          <h2 style={h2Style}>내 가능 시간 선택</h2>
-          {participants.length > 0 ? (
-            <p style={{ marginTop: 0, color: "#8a7876", fontSize: 14 }}>
-              현재 참여자 {participants.length}명: {participants.join(", ")}
-            </p>
-          ) : null}
-          <form onSubmit={saveSchedule}>
-            <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+        {/* 1단계: 방 만들기 */}
+        {step === "room" && (
+          <section style={cardStyle} className="fade-up">
+            <h2 style={h2Style}>방 만들기 / 불러오기</h2>
+            <form onSubmit={createRoom} style={{ marginBottom: 20 }}>
+              <label style={labelStyle}>새 방 만들기</label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  placeholder="방 이름 (예: OO조 회의)"
+                  value={roomName}
+                  onChange={(e) => setRoomName(e.target.value)}
+                  style={inputStyle}
+                />
+                <button type="submit" style={primaryBtn}>만들기</button>
+              </div>
+            </form>
+            <div style={dividerStyle}>
+              <span style={dividerText}>또는</span>
+            </div>
+            <div>
+              <label style={labelStyle}>기존 방 불러오기</label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  placeholder="방 ID 입력"
+                  value={roomId}
+                  onChange={(e) => setRoomId(e.target.value)}
+                  style={inputStyle}
+                />
+                <button type="button" onClick={() => loadRoom()} style={secondaryBtn}>
+                  불러오기
+                </button>
+              </div>
+            </div>
+            {roomId && (
+              <div style={roomInfoBox}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <span style={{ color: "var(--ink-sub)", fontSize: 14 }}>현재 방 ID</span>
+                  <code style={roomIdCode}>{roomId}</code>
+                  <button type="button" onClick={copyRoomLink} style={ghostBtn}>
+                    링크 복사
+                  </button>
+                </div>
+                <button type="button" onClick={() => setStep("time")} style={{ ...primaryBtn, width: "100%", marginTop: 14 }}>
+                  다음: 가능 시간 입력 →
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* 2단계: 가능 시간 입력 */}
+        {step === "time" && (
+          <section style={cardStyle} className="fade-up">
+            <h2 style={h2Style}>내 가능 시간 선택</h2>
+            {participants.length > 0 ? (
+              <div style={participantPill}>
+                참여자 {participants.length}명 · {participants.join(", ")}
+              </div>
+            ) : null}
+            <form onSubmit={saveSchedule}>
               <input
                 placeholder="닉네임"
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
-                style={{ ...inputStyle, flex: "1 1 200px" }}
+                style={{ ...inputStyle, width: "100%", marginBottom: 10 }}
               />
-              <button type="button" onClick={loadMySchedule} style={secondaryBtn}>
-                내 시간표 불러오기
-              </button>
-              <button type="button" onClick={selectAll} style={secondaryBtn}>
-                전체 선택
-              </button>
-              <button type="button" onClick={clearSelection} style={secondaryBtn}>
-                선택 초기화
-              </button>
-              <button type="submit" style={primaryBtn}>
+              <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+                <button type="button" onClick={loadMySchedule} style={chipBtn}>내 시간표 불러오기</button>
+                <button type="button" onClick={selectAll} style={chipBtn}>전체 선택</button>
+                <button type="button" onClick={clearSelection} style={chipBtn}>초기화</button>
+              </div>
+              <p style={helpText}>
+                칸을 클릭하거나 꾹 눌러 드래그하면 여러 칸을 한 번에 선택할 수 있어요. 다시 지나가면 해제됩니다.
+              </p>
+              <ScheduleTable
+                mode="select"
+                selected={selected}
+                onPaintStart={startPaint}
+                onPaintEnter={paintEnter}
+                onTouchMove={handleTouchMove}
+              />
+              <button type="submit" style={{ ...primaryBtn, width: "100%", marginTop: 16 }}>
                 내 시간표 저장 ({selected.length}칸)
               </button>
-            </div>
-            <p style={{ fontSize: 15, color: "#8a7876", marginTop: 0 }}>
-              칸을 클릭하거나, 꾹 누른 채 드래그하면 여러 칸을 한 번에 선택할 수 있어요. 다시 지나가면 해제됩니다.
-              <br />
-              <span style={{ color: "#c7a3a3" }}>
-                이미 저장한 적이 있다면, 닉네임을 입력하고 <strong>내 시간표 불러오기</strong>를 누른 뒤 수정해 다시 저장하세요.
-              </span>
-            </p>
-            <ScheduleTable
-              mode="select"
-              selected={selected}
-              onPaintStart={startPaint}
-              onPaintEnter={paintEnter}
-              onTouchMove={handleTouchMove}
-            />
-          </form>
-          <button type="button" onClick={() => setStep("overlap")} style={{ ...primaryBtn, marginTop: 14 }}>
-            다음: 겹치는 시간 확인 →
-          </button>
-        </section>
-      )}
+            </form>
+            <button type="button" onClick={() => setStep("overlap")} style={{ ...secondaryBtn, width: "100%", marginTop: 10 }}>
+              다음: 겹치는 시간 확인 →
+            </button>
+          </section>
+        )}
 
-      {/* 3단계: 겹치는 시간 확인 + 신청 */}
-      {step === "overlap" && (
-        <>
-          <section style={cardStyle}>
-            <h2 style={h2Style}>전체 가능 시간</h2>
-            {maxCount <= 0 ? (
-              <p style={{ color: "#8a7876" }}>
-                아직 저장된 시간표가 없어요. 방을 만들거나 불러온 뒤 시간표를 저장해보세요.
-              </p>
-            ) : (
-              <>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    marginBottom: 14,
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <span style={{ fontSize: 14, color: "#8a7876" }}>표시 기준:</span>
-                  {Array.from({ length: totalMembers }, (_, i) => i + 1).map((n) => {
-                    const active = minPeople === n;
-                    const isAll = n === totalMembers && totalMembers > 1;
-                    return (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => setMinPeople(n)}
-                        style={active ? filterBtnActive : filterBtn}
-                      >
-                        {isAll ? `전원(${n}명)` : `${n}명 이상`}
-                      </button>
-                    );
-                  })}
+        {/* 3단계: 겹치는 시간 확인 + 신청 */}
+        {step === "overlap" && (
+          <>
+            <section style={cardStyle} className="fade-up">
+              <h2 style={h2Style}>전체 가능 시간</h2>
+              {maxCount <= 0 ? (
+                <div style={emptyBox}>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)" }}>아직 저장된 시간표가 없어요</div>
+                  <div style={{ fontSize: 14, color: "var(--ink-sub)", marginTop: 4 }}>
+                    시간 입력 단계에서 가능한 시간을 저장하면 여기에 겹치는 시간이 표시돼요.
+                  </div>
                 </div>
-                <p style={{ marginTop: 0 }}>
-                  {minPeople >= totalMembers && totalMembers > 1
-                    ? "전원 가능한 시간"
-                    : `${minPeople}명 이상 가능한 시간`}{" "}
-                  — <strong>{bestSlots.length}개</strong> 시간대 (최다 {maxCount}명):
-                </p>
-                {bestSlots.length === 0 && (
-                  <p style={{ color: "#8a7876", marginTop: 0 }}>
-                    이 기준을 만족하는 시간대가 없어요. 기준 인원을 낮춰보세요.
+              ) : (
+                <>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 14, flexWrap: "wrap" }}>
+                    <span style={{ fontSize: 14, color: "var(--ink-sub)", marginRight: 2 }}>표시 기준</span>
+                    {Array.from({ length: totalMembers }, (_, i) => i + 1).map((n) => {
+                      const active = minPeople === n;
+                      const isAll = n === totalMembers && totalMembers > 1;
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => setMinPeople(n)}
+                          style={active ? filterBtnActive : filterBtn}
+                        >
+                          {isAll ? `전원(${n})` : `${n}명+`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p style={{ marginTop: 0, fontSize: 14, color: "var(--ink-sub)" }}>
+                    {minPeople >= totalMembers && totalMembers > 1 ? "전원 가능한 시간" : `${minPeople}명 이상 가능한 시간`}{" "}
+                    <strong style={{ color: "var(--rose)" }}>{bestSlots.length}개</strong> · 최다 {maxCount}명
                   </p>
-                )}
-                <ul style={{ margin: "0 0 14px", paddingLeft: 0, listStyle: "none" }}>
-                  {bestSlots.map(({ key, count, members }) => (
-                    <li
-                      key={key}
-                      style={{
-                        padding: "10px 14px",
-                        marginBottom: 6,
-                        background: "#f7f2f1",
-                        border: "1px solid #eee6e4",
-                        borderRadius: 8,
-                        fontSize: 14,
-                      }}
-                    >
-                      <strong style={{ color: "#bc5c5c" }}>{key}</strong>
-                      <span style={{ color: "#8a7876" }}>
-                        {" "}({count}명) — {members.length ? members.join(", ") : "참여자 정보 없음"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <ScheduleTable
-                  mode="summary"
-                  summary={summary}
-                  maxCount={maxCount}
-                  onHover={setHovered}
-                  onPick={pickSlot}
-                  pickedSlot={pickedSlot}
-                />
-                <div
-                  style={{
-                    height: 44,
-                    marginTop: 10,
-                    fontSize: 14,
-                    overflow: "hidden",
-                    display: "flex",
-                    alignItems: "center",
-                  }}
-                >
-                  {hoveredMembers ? (
-                    <span>
-                      <strong>{hovered}</strong> 가능: {hoveredMembers.join(", ")}
-                    </span>
-                  ) : (
-                    <span style={{ color: "#c7a3a3" }}>
-                      칸에 마우스를 올리면 가능한 사람이, 클릭하면 아래에서 신청을 보낼 수 있어요.
-                    </span>
+                  {bestSlots.length === 0 && (
+                    <p style={{ color: "var(--ink-sub)", marginTop: 0 }}>
+                      이 기준을 만족하는 시간대가 없어요. 기준 인원을 낮춰보세요.
+                    </p>
                   )}
+                  <ul style={{ margin: "0 0 16px", padding: 0, listStyle: "none" }}>
+                    {bestSlots.slice(0, 8).map(({ key, count, members }) => (
+                      <li key={key} style={bestItem}>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                          <strong style={{ color: "var(--ink)" }}>{key}</strong>
+                          <span style={countBadge}>{count}명</span>
+                        </div>
+                        <div style={{ color: "var(--ink-sub)", fontSize: 13, marginTop: 3 }}>
+                          {members.length ? members.join(", ") : "참여자 정보 없음"}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <ScheduleTable
+                    mode="summary"
+                    summary={summary}
+                    maxCount={maxCount}
+                    onHover={setHovered}
+                    onPick={pickSlot}
+                    pickedSlot={pickedSlot}
+                  />
+                  <div style={hoverInfo}>
+                    {hoveredMembers ? (
+                      <span>
+                        <strong>{hovered}</strong> · {hoveredMembers.join(", ")}
+                      </span>
+                    ) : (
+                      <span style={{ color: "var(--ink-faint)" }}>
+                        칸에 마우스를 올리면 가능한 사람, 클릭하면 아래에서 신청할 수 있어요.
+                      </span>
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+
+            <section style={cardStyle} className="fade-up">
+              <h2 style={h2Style}>같이 밥 먹기 / 공부하기 신청</h2>
+              {!pickedSlot ? (
+                <div style={emptyBox}>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)" }}>시간 칸을 먼저 선택하세요</div>
+                  <div style={{ fontSize: 14, color: "var(--ink-sub)", marginTop: 4 }}>
+                    위 표에서 색칠된 칸을 누르면 그 시간에 가능한 사람에게 신청 메시지를 만들 수 있어요.
+                  </div>
                 </div>
-              </>
-            )}
-          </section>
-
-          <section style={cardStyle}>
-            <h2 style={h2Style}>같이 밥 먹기 / 같이 공부하기 신청</h2>
-            {!pickedSlot ? (
-              <p style={{ color: "#8a7876" }}>
-                위 <strong>겹침 현황표에서 시간 칸을 클릭</strong>하면, 그 시간에 가능한 사람에게
-                밥 먹기나 같이 공부를 신청할 수 있어요.
-              </p>
-            ) : (
-              <>
-                <p style={{ marginTop: 0 }}>
-                  선택한 시간: <strong style={{ color: "#bc5c5c" }}>{pickedSlot}</strong>
-                </p>
-                <p style={{ marginTop: 0 }}>
-                  이 시간에 가능한 사람: <strong>{pickedMembers.join(", ")}</strong>
-                </p>
-
-                <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    onClick={() => { setActivity("밥"); setCopied(false); }}
-                    style={activity === "밥" ? primaryBtn : secondaryBtn}
-                  >
-                    같이 밥 먹기
+              ) : (
+                <>
+                  <div style={pickedBox}>
+                    <div style={{ fontSize: 13, color: "var(--ink-sub)" }}>선택한 시간</div>
+                    <div style={{ fontSize: 17, fontWeight: 700, color: "var(--rose)", margin: "2px 0 6px" }}>{pickedSlot}</div>
+                    <div style={{ fontSize: 14, color: "var(--ink-sub)" }}>
+                      가능한 사람 · <strong style={{ color: "var(--ink)" }}>{pickedMembers.join(", ")}</strong>
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, margin: "14px 0" }}>
+                    <button
+                      type="button"
+                      onClick={() => { setActivity("밥"); setCopied(false); }}
+                      style={{ ...segBtn, ...(activity === "밥" ? segBtnActive : null) }}
+                    >
+                      🍚 같이 밥 먹기
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setActivity("공부"); setCopied(false); }}
+                      style={{ ...segBtn, ...(activity === "공부" ? segBtnActive : null) }}
+                    >
+                      📖 같이 공부하기
+                    </button>
+                  </div>
+                  <pre style={preStyle}>{inviteMessage}</pre>
+                  <button type="button" onClick={copyInvite} style={{ ...primaryBtn, width: "100%" }}>
+                    {copied ? "복사됨!" : "신청 메시지 복사하기"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => { setActivity("공부"); setCopied(false); }}
-                    style={activity === "공부" ? primaryBtn : secondaryBtn}
-                  >
-                    같이 공부하기
-                  </button>
-                </div>
+                  <p style={{ fontSize: 13, color: "var(--ink-sub)", textAlign: "center", marginBottom: 0 }}>
+                    복사한 메시지를 단톡방·메신저에 붙여넣어 보내세요.
+                  </p>
+                </>
+              )}
+            </section>
+          </>
+        )}
+      </div>
 
-                <pre
-                  style={{
-                    background: "#f7f2f1",
-                    border: "1px solid #eee6e4",
-                    borderRadius: 8,
-                    padding: 14,
-                    fontSize: 14,
-                    lineHeight: 1.6,
-                    whiteSpace: "pre-wrap",
-                    fontFamily: "inherit",
-                    color: "#33292a",
-                    margin: "0 0 12px",
-                  }}
-                >
-                  {inviteMessage}
-                </pre>
-
-                <button type="button" onClick={copyInvite} style={primaryBtn}>
-                  {copied ? "복사됨!" : "신청 메시지 복사하기"}
-                </button>
-                <p style={{ fontSize: 14, color: "#8a7876", marginBottom: 0 }}>
-                  복사한 메시지를 단톡방·메신저에 붙여넣어 보내면 됩니다.
-                </p>
-              </>
-            )}
-          </section>
-        </>
+      {status && (
+        <p role="status" aria-live="polite" style={toastStyle} className="toast-in">
+          <span aria-hidden="true" style={toastDot}>✓</span>
+          {status}
+        </p>
       )}
     </div>
   );
@@ -741,7 +608,7 @@ function ScheduleTable({
   pickedSlot,
 }) {
   return (
-    <div style={{ overflowX: "auto" }}>
+    <div style={{ overflowX: "auto", borderRadius: 12, border: "1px solid var(--line)" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 520 }}>
         <thead>
           <tr>
@@ -754,9 +621,7 @@ function ScheduleTable({
         <tbody>
           {SLOTS.map((startMin) => (
             <tr key={startMin}>
-              <td style={{ ...tdStyle, fontWeight: 500, whiteSpace: "nowrap", background: "#f7f2f1", color: "#8a7876" }}>
-                {hourLabel(startMin)}
-              </td>
+              <td style={timeCol}>{hourLabel(startMin)}</td>
               {DAYS.map((day) => {
                 const key = slotKey(day, startMin);
                 if (mode === "select") {
@@ -764,24 +629,18 @@ function ScheduleTable({
                   return (
                     <td
                       key={key}
+                      className="slot-cell"
                       data-slot={key}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        onPaintStart?.(day, startMin);
-                      }}
+                      onMouseDown={(e) => { e.preventDefault(); onPaintStart?.(day, startMin); }}
                       onMouseEnter={() => onPaintEnter?.(day, startMin)}
-                      onTouchStart={(e) => {
-                        e.preventDefault();
-                        onPaintStart?.(day, startMin);
-                      }}
+                      onTouchStart={(e) => { e.preventDefault(); onPaintStart?.(day, startMin); }}
                       onTouchMove={onTouchMove}
                       onDragStart={(e) => e.preventDefault()}
                       style={{
                         ...tdStyle,
                         cursor: "pointer",
                         textAlign: "center",
-                        background: active ? "#bc5c5c" : "#fff",
-                        color: active ? "#fff" : "#c9bebb",
+                        background: active ? "var(--rose)" : "#fff",
                         fontWeight: active ? 600 : 400,
                         userSelect: "none",
                         touchAction: "none",
@@ -796,6 +655,7 @@ function ScheduleTable({
                 return (
                   <td
                     key={key}
+                    className="slot-cell"
                     onMouseEnter={() => onHover?.(key)}
                     onMouseLeave={() => onHover?.(null)}
                     onClick={() => onPick?.(key)}
@@ -803,10 +663,10 @@ function ScheduleTable({
                       ...tdStyle,
                       textAlign: "center",
                       background: heatColor(count, maxCount),
-                      color: count > maxCount / 2 ? "#fff" : "#8a7876",
+                      color: count > maxCount / 2 ? "#fff" : "var(--ink-sub)",
                       fontWeight: count > 0 ? 700 : 400,
                       cursor: "pointer",
-                      outline: isPicked ? "2px solid #8a3a3a" : "none",
+                      outline: isPicked ? "2px solid var(--rose-strong)" : "none",
                       outlineOffset: isPicked ? "-2px" : "0",
                     }}
                   >
@@ -822,91 +682,389 @@ function ScheduleTable({
   );
 }
 
-const cardStyle = {
-  border: "1px solid #ece4e2",
+/* ===== styles ===== */
+const pageStyle = {
+  minHeight: "100vh",
+  background: "var(--bg)",
+  padding: "48px 16px 96px",
+};
+
+const shellStyle = {
+  maxWidth: 560,
+  margin: "0 auto",
+};
+
+const logoBadge = {
+  display: "inline-block",
+  padding: "5px 12px",
+  borderRadius: 999,
+  background: "var(--rose-soft)",
+  color: "var(--rose-strong)",
+  fontSize: 13,
+  fontWeight: 700,
+  marginBottom: 14,
+};
+
+const titleStyle = {
+  margin: "0 0 8px",
+  fontSize: 28,
+  fontWeight: 800,
+  letterSpacing: "-0.03em",
+  color: "var(--ink)",
+  lineHeight: 1.25,
+};
+
+const subtitleStyle = {
+  margin: 0,
+  fontSize: 15,
+  lineHeight: 1.6,
+  color: "var(--ink-sub)",
+};
+
+const tabBarStyle = {
+  display: "flex",
+  gap: 6,
+  padding: 6,
+  background: "#fff",
+  border: "1px solid var(--line)",
   borderRadius: 14,
-  padding: 28,
+  marginBottom: 20,
+  boxShadow: "var(--shadow-card)",
+};
+
+const tabBtn = {
+  flex: 1,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 7,
+  padding: "11px 8px",
+  borderRadius: 10,
+  border: "none",
+  background: "transparent",
+  color: "var(--ink-sub)",
+  fontSize: 14,
+  fontWeight: 600,
+  cursor: "pointer",
+};
+
+const tabBtnActive = {
+  background: "var(--rose)",
+  color: "#fff",
+  boxShadow: "0 4px 12px rgba(224, 86, 79, 0.3)",
+};
+
+const tabBtnDisabled = {
+  color: "var(--ink-faint)",
+  cursor: "not-allowed",
+};
+
+const tabNum = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 20,
+  height: 20,
+  borderRadius: 999,
+  background: "var(--line)",
+  color: "var(--ink-sub)",
+  fontSize: 12,
+  fontWeight: 700,
+};
+
+const tabNumActive = {
+  background: "rgba(255,255,255,0.25)",
+  color: "#fff",
+};
+
+const cardStyle = {
+  background: "var(--card)",
+  border: "1px solid var(--line)",
+  borderRadius: 20,
+  padding: 24,
   marginBottom: 16,
-  background: "#ffffff",
+  boxShadow: "var(--shadow-card)",
 };
 
 const h2Style = {
-  fontSize: 16,
+  fontSize: 18,
   marginTop: 0,
   marginBottom: 18,
+  fontWeight: 700,
+  letterSpacing: "-0.02em",
+  color: "var(--ink)",
+};
+
+const labelStyle = {
+  display: "block",
+  fontSize: 13,
   fontWeight: 600,
-  letterSpacing: "-0.01em",
-  color: "#33292a",
+  color: "var(--ink-sub)",
+  marginBottom: 7,
 };
 
 const inputStyle = {
   flex: 1,
-  padding: "10px 13px",
-  border: "1px solid #ddd2cf",
-  borderRadius: 8,
+  padding: "13px 15px",
+  border: "1px solid #e1e4e8",
+  borderRadius: 12,
   fontSize: 15,
   fontFamily: "inherit",
-  color: "#33292a",
+  color: "var(--ink)",
   background: "#fff",
-  boxSizing: "border-box",
   outline: "none",
 };
 
 const primaryBtn = {
-  padding: "10px 18px",
-  background: "#bc5c5c",
+  padding: "13px 20px",
+  background: "var(--rose)",
   color: "#fff",
-  border: "1px solid #bc5c5c",
-  borderRadius: 8,
+  border: "none",
+  borderRadius: 12,
   cursor: "pointer",
-  fontSize: 14,
-  fontWeight: 600,
-  fontFamily: "inherit",
+  fontSize: 15,
+  fontWeight: 700,
+  whiteSpace: "nowrap",
+  boxShadow: "0 4px 14px rgba(224, 86, 79, 0.28)",
 };
 
 const secondaryBtn = {
-  padding: "10px 16px",
+  padding: "13px 18px",
   background: "#fff",
-  color: "#5c4e4c",
-  border: "1px solid #ddd2cf",
+  color: "var(--ink)",
+  border: "1px solid #e1e4e8",
+  borderRadius: 12,
+  cursor: "pointer",
+  fontSize: 15,
+  fontWeight: 600,
+  whiteSpace: "nowrap",
+};
+
+const ghostBtn = {
+  padding: "6px 12px",
+  background: "var(--rose-soft)",
+  color: "var(--rose-strong)",
+  border: "none",
+  borderRadius: 999,
+  cursor: "pointer",
+  fontSize: 13,
+  fontWeight: 700,
+};
+
+const chipBtn = {
+  padding: "9px 14px",
+  background: "#f6f7f9",
+  color: "var(--ink-sub)",
+  border: "1px solid #eceef1",
+  borderRadius: 999,
+  cursor: "pointer",
+  fontSize: 13,
+  fontWeight: 600,
+};
+
+const dividerStyle = {
+  position: "relative",
+  textAlign: "center",
+  margin: "18px 0",
+  borderTop: "1px solid var(--line)",
+};
+
+const dividerText = {
+  position: "relative",
+  top: -11,
+  background: "var(--card)",
+  padding: "0 12px",
+  fontSize: 13,
+  color: "var(--ink-faint)",
+};
+
+const roomInfoBox = {
+  marginTop: 18,
+  padding: 16,
+  background: "var(--rose-soft)",
+  borderRadius: 14,
+};
+
+const roomIdCode = {
+  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+  fontSize: 15,
+  fontWeight: 700,
+  color: "var(--ink)",
+  background: "#fff",
+  padding: "3px 10px",
   borderRadius: 8,
+};
+
+const participantPill = {
+  display: "inline-block",
+  padding: "8px 14px",
+  background: "#f6f7f9",
+  borderRadius: 999,
+  fontSize: 13,
+  color: "var(--ink-sub)",
+  marginBottom: 14,
+};
+
+const helpText = {
+  fontSize: 13,
+  color: "var(--ink-sub)",
+  margin: "0 0 12px",
+  lineHeight: 1.6,
+};
+
+const emptyBox = {
+  padding: "32px 20px",
+  textAlign: "center",
+  background: "#f9fafb",
+  borderRadius: 14,
+  border: "1px dashed #e1e4e8",
+};
+
+const bestItem = {
+  padding: "12px 14px",
+  marginBottom: 8,
+  background: "#fff",
+  border: "1px solid var(--line)",
+  borderRadius: 12,
+};
+
+const countBadge = {
+  flexShrink: 0,
+  padding: "3px 10px",
+  background: "var(--rose-soft)",
+  color: "var(--rose-strong)",
+  borderRadius: 999,
+  fontSize: 12,
+  fontWeight: 700,
+};
+
+const hoverInfo = {
+  height: 44,
+  marginTop: 10,
+  fontSize: 14,
+  display: "flex",
+  alignItems: "center",
+  color: "var(--ink)",
+};
+
+const pickedBox = {
+  padding: 16,
+  background: "var(--rose-soft)",
+  borderRadius: 14,
+};
+
+const segBtn = {
+  flex: 1,
+  padding: "13px 12px",
+  background: "#f6f7f9",
+  color: "var(--ink-sub)",
+  border: "1px solid #eceef1",
+  borderRadius: 12,
   cursor: "pointer",
   fontSize: 14,
-  fontWeight: 500,
+  fontWeight: 600,
+};
+
+const segBtnActive = {
+  background: "var(--rose)",
+  color: "#fff",
+  border: "1px solid var(--rose)",
+  boxShadow: "0 4px 12px rgba(224, 86, 79, 0.28)",
+};
+
+const preStyle = {
+  background: "#f9fafb",
+  border: "1px solid var(--line)",
+  borderRadius: 12,
+  padding: 16,
+  fontSize: 13,
+  lineHeight: 1.7,
+  whiteSpace: "pre-wrap",
+  wordBreak: "break-word",
+  overflowWrap: "anywhere",
+  maxWidth: "100%",
+  boxSizing: "border-box",
   fontFamily: "inherit",
+  color: "var(--ink)",
+  margin: "14px 0 12px",
+};
+
+const toastStyle = {
+  position: "fixed",
+  left: "50%",
+  bottom: 24,
+  transform: "translateX(-50%)",
+  zIndex: 1000,
+  width: "calc(100% - 32px)",
+  maxWidth: 480,
+  boxSizing: "border-box",
+  margin: 0,
+  display: "flex",
+  alignItems: "center",
+  gap: 10,
+  background: "var(--ink)",
+  color: "#fff",
+  padding: "14px 18px",
+  borderRadius: 14,
+  fontSize: 14,
+  fontWeight: 600,
+  boxShadow: "0 12px 32px rgba(23, 31, 40, 0.3)",
+};
+
+const toastDot = {
+  flexShrink: 0,
+  width: 20,
+  height: 20,
+  borderRadius: "50%",
+  background: "var(--rose)",
+  color: "#fff",
+  fontSize: 12,
+  lineHeight: "20px",
+  textAlign: "center",
 };
 
 const filterBtn = {
   padding: "6px 12px",
   background: "#fff",
-  color: "#8a7876",
-  border: "1px solid #ddd2cf",
+  color: "var(--ink-sub)",
+  border: "1px solid #e1e4e8",
   borderRadius: 999,
   cursor: "pointer",
   fontSize: 13,
-  fontWeight: 500,
-  fontFamily: "inherit",
+  fontWeight: 600,
 };
 
 const filterBtnActive = {
   ...filterBtn,
-  background: "#bc5c5c",
+  background: "var(--rose)",
   color: "#fff",
-  border: "1px solid #bc5c5c",
-  fontWeight: 600,
+  border: "1px solid var(--rose)",
+  fontWeight: 700,
 };
 
 const thStyle = {
-  border: "1px solid #eee6e4",
   padding: 10,
-  background: "#f7f2f1",
-  color: "#8a7876",
+  background: "#f9fafb",
+  color: "var(--ink-sub)",
   fontSize: 13,
+  fontWeight: 700,
+  borderBottom: "1px solid var(--line)",
+};
+
+const timeCol = {
+  padding: "8px 10px",
+  fontSize: 12,
   fontWeight: 600,
+  whiteSpace: "nowrap",
+  background: "#f9fafb",
+  color: "var(--ink-sub)",
+  borderBottom: "1px solid var(--line)",
+  borderRight: "1px solid var(--line)",
 };
 
 const tdStyle = {
-  border: "1px solid #eee6e4",
-  padding: "8px 6px",
+  padding: "9px 6px",
   fontSize: 13,
+  borderBottom: "1px solid #f1f3f5",
+  borderRight: "1px solid #f1f3f5",
 };
