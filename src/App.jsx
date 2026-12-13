@@ -41,6 +41,7 @@ export default function App() {
   const [activity, setActivity] = useState("밥"); // "밥" | "공부"
   const [copied, setCopied] = useState(false);
   const [minPeople, setMinPeople] = useState(1); // 겹침 필터 기준 인원
+  const [myLoadedNick, setMyLoadedNick] = useState(""); // '내 시간표 불러오기'로 확인한 내 닉네임(이 이름은 덮어쓰기 허용)
 
   const maxCount = useMemo(() => {
     const counts = Object.values(summary).map((v) => v?.count ?? 0);
@@ -225,6 +226,7 @@ export default function App() {
       const mine = data.schedules && Array.isArray(data.schedules[me]) ? data.schedules[me] : null;
       if (mine && mine.length) {
         setSelected(mine);
+        setMyLoadedNick(me); // 이 닉네임은 '내 것'이므로 저장 시 중복으로 막지 않음
         setStatus(`${me}님의 저장된 시간표(${mine.length}칸)를 불러왔어요. 수정 후 다시 저장하세요.`);
       } else {
         setSelected([]);
@@ -241,8 +243,14 @@ export default function App() {
       setStatus("먼저 방을 만들거나 방 ID로 불러온 뒤 저장해 주세요.");
       return;
     }
-    if (!nickname.trim()) {
+    const me = nickname.trim();
+    if (!me) {
       setStatus("닉네임을 입력해 주세요.");
+      return;
+    }
+    // 중복 닉네임 방지: 이미 저장된 참여자와 같은 이름인데 '내 시간표 불러오기'로 확인한 본인이 아니면 막는다
+    if (participants.includes(me) && me !== myLoadedNick) {
+      setStatus(`'${me}' 닉네임은 이미 사용 중이에요. 다른 닉네임을 쓰거나, 본인이라면 '내 시간표 불러오기'로 불러온 뒤 수정해주세요.`);
       return;
     }
     if (selected.length === 0) {
@@ -269,7 +277,8 @@ export default function App() {
       } else {
         await loadRoom(roomId.trim());
       }
-      setStatus(`${nickname.trim()}님의 시간표(${selected.length}칸)를 저장했어요!`);
+      setMyLoadedNick(me); // 저장한 이 닉네임은 이제 '내 것'이므로 재저장 시 중복으로 막지 않음
+      setStatus(`${me}님의 시간표(${selected.length}칸)를 저장했어요!`);
     } catch {
       setStatus("시간표 저장 중 오류가 났어요. 네트워크 상태를 확인해주세요.");
     }
