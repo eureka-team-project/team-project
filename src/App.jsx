@@ -29,7 +29,14 @@ function heatColor(count, max) {
   return `hsl(2, 38%, ${light}%)`;
 }
 
+const STEPS = [
+  { id: "room", label: "1. 방 만들기" },
+  { id: "time", label: "2. 가능 시간 입력" },
+  { id: "overlap", label: "3. 겹치는 시간 확인" },
+];
+
 export default function App() {
+  const [step, setStep] = useState("room"); // "room" | "time" | "overlap"
   const [roomName, setRoomName] = useState("");
   const [roomId, setRoomId] = useState("");
   const [nickname, setNickname] = useState("");
@@ -93,7 +100,10 @@ export default function App() {
       const id = data.roomId || data.id || "";
       setRoomId(id);
       setStatus(id ? `방을 만들었어요. 이 방 ID를 팀원에게 공유하세요: ${id}` : "방이 생성되었어요.");
-      if (id) await loadRoom(id);
+      if (id) {
+        await loadRoom(id);
+        setStep("time"); // 방 생성 후 자동으로 시간 입력 단계로
+      }
     } catch {
       setStatus("방 생성 중 오류가 났어요.");
     }
@@ -331,7 +341,10 @@ export default function App() {
 
   useEffect(() => {
     const rid = new URLSearchParams(window.location.search).get("room");
-    if (rid) loadRoom(rid);
+    if (rid) {
+      loadRoom(rid);
+      setStep("time"); // 공유 링크로 들어오면 바로 시간 입력 단계부터
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const hoveredMembers =
@@ -357,7 +370,7 @@ export default function App() {
     >
       <header
         style={{
-          marginBottom: 40,
+          marginBottom: 24,
           paddingBottom: 24,
           borderBottom: "1px solid #ece2e0",
         }}
@@ -378,6 +391,36 @@ export default function App() {
           모두가 가능한 시간을 한눈에. 방을 만들고 ID를 공유한 뒤, 각자 가능한 시간을 체크하세요
         </p>
       </header>
+
+      {/* 단계 탭 */}
+      <nav style={{ display: "flex", gap: 8, marginBottom: 24, flexWrap: "wrap" }}>
+        {STEPS.map((s) => {
+          const active = step === s.id;
+          const disabled = s.id !== "room" && !roomId;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => !disabled && setStep(s.id)}
+              disabled={disabled}
+              style={{
+                flex: "1 1 auto",
+                padding: "12px 14px",
+                borderRadius: 10,
+                border: active ? "1px solid #bc5c5c" : "1px solid #ddd2cf",
+                background: active ? "#bc5c5c" : "#fff",
+                color: active ? "#fff" : disabled ? "#c9bebb" : "#5c4e4c",
+                fontSize: 14,
+                fontWeight: 600,
+                fontFamily: "inherit",
+                cursor: disabled ? "not-allowed" : "pointer",
+              }}
+            >
+              {s.label}
+            </button>
+          );
+        })}
+      </nav>
 
       {status && (
         <p
@@ -427,241 +470,260 @@ export default function App() {
         </p>
       )}
 
-      <section style={cardStyle}>
-        <h2 style={h2Style}>방 만들기 / 불러오기</h2>
-        <form onSubmit={createRoom} style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-          <input
-            placeholder="방 이름 (예: OO조 회의)"
-            value={roomName}
-            onChange={(e) => setRoomName(e.target.value)}
-            style={inputStyle}
-          />
-          <button type="submit" style={primaryBtn}>방 생성</button>
-        </form>
-        <div style={{ display: "flex", gap: 8 }}>
-          <input
-            placeholder="불러올 방 ID 입력"
-            value={roomId}
-            onChange={(e) => setRoomId(e.target.value)}
-            style={inputStyle}
-          />
-          <button type="button" onClick={() => loadRoom()} style={secondaryBtn}>
-            방 불러오기
-          </button>
-        </div>
-        {roomId && (
-          <p style={{ marginTop: 10 }}>
-            현재 방{" "}
-            <span style={{ color: "#8a7876" }}>
-              (ID: <code>{roomId}</code>)
-            </span>
-            <button type="button" onClick={copyRoomLink} style={{ ...secondaryBtn, marginLeft: 8, padding: "4px 12px", fontSize: 13 }}>
-              방 ID 링크 복사
-            </button>
-          </p>
-        )}
-      </section>
-
-      <section style={cardStyle}>
-        <h2 style={h2Style}>내 가능 시간 선택</h2>
-        {participants.length > 0 ? (
-          <p style={{ marginTop: 0, color: "#8a7876", fontSize: 14 }}>
-            현재 참여자 {participants.length}명: {participants.join(", ")}
-          </p>
-        ) : null}
-        <form onSubmit={saveSchedule}>
-          <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+      {/* 1단계: 방 만들기 / 불러오기 */}
+      {step === "room" && (
+        <section style={cardStyle}>
+          <h2 style={h2Style}>방 만들기 / 불러오기</h2>
+          <form onSubmit={createRoom} style={{ display: "flex", gap: 8, marginBottom: 10 }}>
             <input
-              placeholder="닉네임"
-              value={nickname}
-              onChange={(e) => setNickname(e.target.value)}
-              style={{ ...inputStyle, flex: "1 1 200px" }}
+              placeholder="방 이름 (예: OO조 회의)"
+              value={roomName}
+              onChange={(e) => setRoomName(e.target.value)}
+              style={inputStyle}
             />
-            <button type="button" onClick={loadMySchedule} style={secondaryBtn}>
-              내 시간표 불러오기
-            </button>
-            <button type="button" onClick={selectAll} style={secondaryBtn}>
-              전체 선택
-            </button>
-            <button type="button" onClick={clearSelection} style={secondaryBtn}>
-              선택 초기화
-            </button>
-            <button type="submit" style={primaryBtn}>
-              내 시간표 저장 ({selected.length}칸)
+            <button type="submit" style={primaryBtn}>방 생성</button>
+          </form>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              placeholder="불러올 방 ID 입력"
+              value={roomId}
+              onChange={(e) => setRoomId(e.target.value)}
+              style={inputStyle}
+            />
+            <button type="button" onClick={() => loadRoom()} style={secondaryBtn}>
+              방 불러오기
             </button>
           </div>
-          <p style={{ fontSize: 15, color: "#8a7876", marginTop: 0 }}>
-            칸을 클릭하거나, 꾹 누른 채 드래그하면 여러 칸을 한 번에 선택할 수 있어요. 다시 지나가면 해제됩니다.
-            <br />
-            <span style={{ color: "#c7a3a3" }}>
-              이미 저장한 적이 있다면, 닉네임을 입력하고 <strong>내 시간표 불러오기</strong>를 누른 뒤 수정해 다시 저장하세요.
-            </span>
-          </p>
-          <ScheduleTable
-            mode="select"
-            selected={selected}
-            onPaintStart={startPaint}
-            onPaintEnter={paintEnter}
-            onTouchMove={handleTouchMove}
-          />
-        </form>
-      </section>
-
-      <section style={cardStyle}>
-        <h2 style={h2Style}>전체 가능 시간</h2>
-        {maxCount <= 0 ? (
-          <p style={{ color: "#8a7876" }}>
-            아직 저장된 시간표가 없어요. 방을 만들거나 불러온 뒤 시간표를 저장해보세요.
-          </p>
-        ) : (
-          <>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                marginBottom: 14,
-                flexWrap: "wrap",
-              }}
-            >
-              <span style={{ fontSize: 14, color: "#8a7876" }}>표시 기준:</span>
-              {Array.from({ length: totalMembers }, (_, i) => i + 1).map((n) => {
-                const active = minPeople === n;
-                const isAll = n === totalMembers && totalMembers > 1;
-                return (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setMinPeople(n)}
-                    style={active ? filterBtnActive : filterBtn}
-                  >
-                    {isAll ? `전원(${n}명)` : `${n}명 이상`}
-                  </button>
-                );
-              })}
-            </div>
-            <p style={{ marginTop: 0 }}>
-              {minPeople >= totalMembers && totalMembers > 1
-                ? "전원 가능한 시간"
-                : `${minPeople}명 이상 가능한 시간`}{" "}
-              — <strong>{bestSlots.length}개</strong> 시간대 (최다 {maxCount}명):
-            </p>
-            {bestSlots.length === 0 && (
-              <p style={{ color: "#8a7876", marginTop: 0 }}>
-                이 기준을 만족하는 시간대가 없어요. 기준 인원을 낮춰보세요.
+          {roomId && (
+            <>
+              <p style={{ marginTop: 10 }}>
+                현재 방{" "}
+                <span style={{ color: "#8a7876" }}>
+                  (ID: <code>{roomId}</code>)
+                </span>
+                <button type="button" onClick={copyRoomLink} style={{ ...secondaryBtn, marginLeft: 8, padding: "4px 12px", fontSize: 13 }}>
+                  방 ID 링크 복사
+                </button>
               </p>
-            )}
-            <ul style={{ margin: "0 0 14px", paddingLeft: 0, listStyle: "none" }}>
-              {bestSlots.map(({ key, count, members }) => (
-                <li
-                  key={key}
+              <button type="button" onClick={() => setStep("time")} style={{ ...primaryBtn, marginTop: 6 }}>
+                다음: 가능 시간 입력 →
+              </button>
+            </>
+          )}
+        </section>
+      )}
+
+      {/* 2단계: 내 가능 시간 선택 */}
+      {step === "time" && (
+        <section style={cardStyle}>
+          <h2 style={h2Style}>내 가능 시간 선택</h2>
+          {participants.length > 0 ? (
+            <p style={{ marginTop: 0, color: "#8a7876", fontSize: 14 }}>
+              현재 참여자 {participants.length}명: {participants.join(", ")}
+            </p>
+          ) : null}
+          <form onSubmit={saveSchedule}>
+            <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+              <input
+                placeholder="닉네임"
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+                style={{ ...inputStyle, flex: "1 1 200px" }}
+              />
+              <button type="button" onClick={loadMySchedule} style={secondaryBtn}>
+                내 시간표 불러오기
+              </button>
+              <button type="button" onClick={selectAll} style={secondaryBtn}>
+                전체 선택
+              </button>
+              <button type="button" onClick={clearSelection} style={secondaryBtn}>
+                선택 초기화
+              </button>
+              <button type="submit" style={primaryBtn}>
+                내 시간표 저장 ({selected.length}칸)
+              </button>
+            </div>
+            <p style={{ fontSize: 15, color: "#8a7876", marginTop: 0 }}>
+              칸을 클릭하거나, 꾹 누른 채 드래그하면 여러 칸을 한 번에 선택할 수 있어요. 다시 지나가면 해제됩니다.
+              <br />
+              <span style={{ color: "#c7a3a3" }}>
+                이미 저장한 적이 있다면, 닉네임을 입력하고 <strong>내 시간표 불러오기</strong>를 누른 뒤 수정해 다시 저장하세요.
+              </span>
+            </p>
+            <ScheduleTable
+              mode="select"
+              selected={selected}
+              onPaintStart={startPaint}
+              onPaintEnter={paintEnter}
+              onTouchMove={handleTouchMove}
+            />
+          </form>
+          <button type="button" onClick={() => setStep("overlap")} style={{ ...primaryBtn, marginTop: 14 }}>
+            다음: 겹치는 시간 확인 →
+          </button>
+        </section>
+      )}
+
+      {/* 3단계: 겹치는 시간 확인 + 신청 */}
+      {step === "overlap" && (
+        <>
+          <section style={cardStyle}>
+            <h2 style={h2Style}>전체 가능 시간</h2>
+            {maxCount <= 0 ? (
+              <p style={{ color: "#8a7876" }}>
+                아직 저장된 시간표가 없어요. 방을 만들거나 불러온 뒤 시간표를 저장해보세요.
+              </p>
+            ) : (
+              <>
+                <div
                   style={{
-                    padding: "10px 14px",
-                    marginBottom: 6,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    marginBottom: 14,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span style={{ fontSize: 14, color: "#8a7876" }}>표시 기준:</span>
+                  {Array.from({ length: totalMembers }, (_, i) => i + 1).map((n) => {
+                    const active = minPeople === n;
+                    const isAll = n === totalMembers && totalMembers > 1;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setMinPeople(n)}
+                        style={active ? filterBtnActive : filterBtn}
+                      >
+                        {isAll ? `전원(${n}명)` : `${n}명 이상`}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p style={{ marginTop: 0 }}>
+                  {minPeople >= totalMembers && totalMembers > 1
+                    ? "전원 가능한 시간"
+                    : `${minPeople}명 이상 가능한 시간`}{" "}
+                  — <strong>{bestSlots.length}개</strong> 시간대 (최다 {maxCount}명):
+                </p>
+                {bestSlots.length === 0 && (
+                  <p style={{ color: "#8a7876", marginTop: 0 }}>
+                    이 기준을 만족하는 시간대가 없어요. 기준 인원을 낮춰보세요.
+                  </p>
+                )}
+                <ul style={{ margin: "0 0 14px", paddingLeft: 0, listStyle: "none" }}>
+                  {bestSlots.map(({ key, count, members }) => (
+                    <li
+                      key={key}
+                      style={{
+                        padding: "10px 14px",
+                        marginBottom: 6,
+                        background: "#f7f2f1",
+                        border: "1px solid #eee6e4",
+                        borderRadius: 8,
+                        fontSize: 14,
+                      }}
+                    >
+                      <strong style={{ color: "#bc5c5c" }}>{key}</strong>
+                      <span style={{ color: "#8a7876" }}>
+                        {" "}({count}명) — {members.length ? members.join(", ") : "참여자 정보 없음"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <ScheduleTable
+                  mode="summary"
+                  summary={summary}
+                  maxCount={maxCount}
+                  onHover={setHovered}
+                  onPick={pickSlot}
+                  pickedSlot={pickedSlot}
+                />
+                <div
+                  style={{
+                    height: 44,
+                    marginTop: 10,
+                    fontSize: 14,
+                    overflow: "hidden",
+                    display: "flex",
+                    alignItems: "center",
+                  }}
+                >
+                  {hoveredMembers ? (
+                    <span>
+                      <strong>{hovered}</strong> 가능: {hoveredMembers.join(", ")}
+                    </span>
+                  ) : (
+                    <span style={{ color: "#c7a3a3" }}>
+                      칸에 마우스를 올리면 가능한 사람이, 클릭하면 아래에서 신청을 보낼 수 있어요.
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+
+          <section style={cardStyle}>
+            <h2 style={h2Style}>같이 밥 먹기 / 같이 공부하기 신청</h2>
+            {!pickedSlot ? (
+              <p style={{ color: "#8a7876" }}>
+                위 <strong>겹침 현황표에서 시간 칸을 클릭</strong>하면, 그 시간에 가능한 사람에게
+                밥 먹기나 같이 공부를 신청할 수 있어요.
+              </p>
+            ) : (
+              <>
+                <p style={{ marginTop: 0 }}>
+                  선택한 시간: <strong style={{ color: "#bc5c5c" }}>{pickedSlot}</strong>
+                </p>
+                <p style={{ marginTop: 0 }}>
+                  이 시간에 가능한 사람: <strong>{pickedMembers.join(", ")}</strong>
+                </p>
+
+                <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() => { setActivity("밥"); setCopied(false); }}
+                    style={activity === "밥" ? primaryBtn : secondaryBtn}
+                  >
+                    같이 밥 먹기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setActivity("공부"); setCopied(false); }}
+                    style={activity === "공부" ? primaryBtn : secondaryBtn}
+                  >
+                    같이 공부하기
+                  </button>
+                </div>
+
+                <pre
+                  style={{
                     background: "#f7f2f1",
                     border: "1px solid #eee6e4",
                     borderRadius: 8,
+                    padding: 14,
                     fontSize: 14,
+                    lineHeight: 1.6,
+                    whiteSpace: "pre-wrap",
+                    fontFamily: "inherit",
+                    color: "#33292a",
+                    margin: "0 0 12px",
                   }}
                 >
-                  <strong style={{ color: "#bc5c5c" }}>{key}</strong>
-                  <span style={{ color: "#8a7876" }}>
-                    {" "}({count}명) — {members.length ? members.join(", ") : "참여자 정보 없음"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <ScheduleTable
-              mode="summary"
-              summary={summary}
-              maxCount={maxCount}
-              onHover={setHovered}
-              onPick={pickSlot}
-              pickedSlot={pickedSlot}
-            />
-            <div
-              style={{
-                height: 44,
-                marginTop: 10,
-                fontSize: 14,
-                overflow: "hidden",
-                display: "flex",
-                alignItems: "center",
-              }}
-            >
-              {hoveredMembers ? (
-                <span>
-                  <strong>{hovered}</strong> 가능: {hoveredMembers.join(", ")}
-                </span>
-              ) : (
-                <span style={{ color: "#c7a3a3" }}>
-                  칸에 마우스를 올리면 가능한 사람이, 클릭하면 아래에서 신청을 보낼 수 있어요.
-                </span>
-              )}
-            </div>
-          </>
-        )}
-      </section>
+                  {inviteMessage}
+                </pre>
 
-      <section style={cardStyle}>
-        <h2 style={h2Style}>같이 밥 먹기 / 같이 공부하기 신청</h2>
-        {!pickedSlot ? (
-          <p style={{ color: "#8a7876" }}>
-            위 <strong>겹침 현황표에서 시간 칸을 클릭</strong>하면, 그 시간에 가능한 사람에게
-            밥 먹기나 같이 공부를 신청할 수 있어요.
-          </p>
-        ) : (
-          <>
-            <p style={{ marginTop: 0 }}>
-              선택한 시간: <strong style={{ color: "#bc5c5c" }}>{pickedSlot}</strong>
-            </p>
-            <p style={{ marginTop: 0 }}>
-              이 시간에 가능한 사람: <strong>{pickedMembers.join(", ")}</strong>
-            </p>
-
-            <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                onClick={() => { setActivity("밥"); setCopied(false); }}
-                style={activity === "밥" ? primaryBtn : secondaryBtn}
-              >
-                같이 밥 먹기
-              </button>
-              <button
-                type="button"
-                onClick={() => { setActivity("공부"); setCopied(false); }}
-                style={activity === "공부" ? primaryBtn : secondaryBtn}
-              >
-                같이 공부하기
-              </button>
-            </div>
-
-            <pre
-              style={{
-                background: "#f7f2f1",
-                border: "1px solid #eee6e4",
-                borderRadius: 8,
-                padding: 14,
-                fontSize: 14,
-                lineHeight: 1.6,
-                whiteSpace: "pre-wrap",
-                fontFamily: "inherit",
-                color: "#33292a",
-                margin: "0 0 12px",
-              }}
-            >
-              {inviteMessage}
-            </pre>
-
-            <button type="button" onClick={copyInvite} style={primaryBtn}>
-              {copied ? "복사됨!" : "신청 메시지 복사하기"}
-            </button>
-            <p style={{ fontSize: 14, color: "#8a7876", marginBottom: 0 }}>
-              복사한 메시지를 단톡방·메신저에 붙여넣어 보내면 됩니다.
-            </p>
-          </>
-        )}
-      </section>
+                <button type="button" onClick={copyInvite} style={primaryBtn}>
+                  {copied ? "복사됨!" : "신청 메시지 복사하기"}
+                </button>
+                <p style={{ fontSize: 14, color: "#8a7876", marginBottom: 0 }}>
+                  복사한 메시지를 단톡방·메신저에 붙여넣어 보내면 됩니다.
+                </p>
+              </>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }
