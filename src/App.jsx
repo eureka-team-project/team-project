@@ -226,21 +226,23 @@ export default function App() {
         setStatus("이미지를 불러오지 못했어요. 다른 파일로 다시 시도해주세요.");
         return;
       }
-      const { busy, ok, reason } = detectBusyCells(img, {
-        days: DAYS.length,
-        rows: SLOTS.length,
-      });
+      // days만 월~금으로 고정. 행(시간 범위)은 이미지에서 자동 검출한다.
+      const { busy, ok, reason } = detectBusyCells(img, { days: DAYS.length });
       URL.revokeObjectURL(url);
       if (!ok) {
         const msg =
-          reason === "empty" || reason === "too-small"
-            ? "시간표 영역을 찾지 못했어요. 에브리타임에서 '이미지 저장'한 시간표만 나오게 잘라서 올려주세요."
+          reason === "no-grid" || reason === "empty" || reason === "too-small"
+            ? "시간표 격자를 찾지 못했어요. 에브리타임에서 '이미지 저장'한 시간표만 나오게 잘라서 올려주세요."
             : "이 이미지는 분석할 수 없었어요. 칸은 직접 선택해 주세요.";
         setStatus(msg);
         return;
       }
-      // busy = 수업 칸. 그 반대가 공강(가능 시간).
-      const busySet = new Set(busy.map((c) => slotKey(DAYS[c.day], SLOTS[c.row])));
+      // busy = 수업 칸. 앱 그리드(SLOTS) 범위를 벗어나는 행은 무시.
+      const busySet = new Set(
+        busy
+          .filter((c) => c.day < DAYS.length && c.row < SLOTS.length)
+          .map((c) => slotKey(DAYS[c.day], SLOTS[c.row]))
+      );
       const free = [];
       for (const day of DAYS) {
         for (const m of SLOTS) {
@@ -250,7 +252,7 @@ export default function App() {
       }
       setSelected(free);
       setStatus(
-        `시간표를 분석해 수업 ${busy.length}칸을 뺀 공강 ${free.length}칸을 자동 선택했어요. 틀린 칸은 표에서 직접 고친 뒤 저장하세요.`
+        `시간표를 분석해 수업 ${busySet.size}칸을 뺀 공강 ${free.length}칸을 자동 선택했어요. 틀린 칸은 표에서 직접 고친 뒤 저장하세요.`
       );
     } catch {
       setStatus("시간표 분석 중 오류가 났어요. 칸은 직접 선택해 주세요.");

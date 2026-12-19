@@ -23,3 +23,5 @@ dist-ssr
 *.sln
 *.sw?
 .env
+# 로컬 테스트용 시간표 캡처 (커밋 제외)
+samples/
