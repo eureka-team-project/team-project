@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { detectBusyCells } from "./everytimeOcr";
 
 const API_BASE = "https://n64kgto9e6.execute-api.ap-southeast-2.amazonaws.com";
 const DAYS = ["월", "화", "수", "목", "금"];
@@ -48,6 +49,8 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [minPeople, setMinPeople] = useState(1); // 겹침 필터 기준 인원
   const [myLoadedNick, setMyLoadedNick] = useState(""); // '내 시간표 불러오기'로 확인한 내 닉네임
+  const [ocrBusy, setOcrBusy] = useState(false); // 시간표 이미지 분석 중 여부
+  const fileInputRef = useRef(null);
 
   const maxCount = useMemo(() => {
     const counts = Object.values(summary).map((v) => v?.count ?? 0);
@@ -199,6 +202,62 @@ export default function App() {
 
   function clearSelection() {
     setSelected([]);
+  }
+
+  // 에브리타임 시간표 이미지 → 수업 칸 추정 → 그 반대(공강)를 가능 시간으로 자동 채움.
+  async function handleTimetableImage(file) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setStatus("이미지 파일(PNG/JPG)만 업로드할 수 있어요.");
+      return;
+    }
+    setOcrBusy(true);
+    setStatus("시간표 이미지 분석 중...");
+    try {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      const loaded = await new Promise((resolve) => {
+        img.onload = () => resolve(true);
+        img.onerror = () => resolve(false);
+        img.src = url;
+      });
+      if (!loaded) {
+        URL.revokeObjectURL(url);
+        setStatus("이미지를 불러오지 못했어요. 다른 파일로 다시 시도해주세요.");
+        return;
+      }
+      const { busy, ok, reason } = detectBusyCells(img, {
+        days: DAYS.length,
+        rows: SLOTS.length,
+      });
+      URL.revokeObjectURL(url);
+      if (!ok) {
+        const msg =
+          reason === "empty" || reason === "too-small"
+            ? "시간표 영역을 찾지 못했어요. 에브리타임에서 '이미지 저장'한 시간표만 나오게 잘라서 올려주세요."
+            : "이 이미지는 분석할 수 없었어요. 칸은 직접 선택해 주세요.";
+        setStatus(msg);
+        return;
+      }
+      // busy = 수업 칸. 그 반대가 공강(가능 시간).
+      const busySet = new Set(busy.map((c) => slotKey(DAYS[c.day], SLOTS[c.row])));
+      const free = [];
+      for (const day of DAYS) {
+        for (const m of SLOTS) {
+          const key = slotKey(day, m);
+          if (!busySet.has(key)) free.push(key);
+        }
+      }
+      setSelected(free);
+      setStatus(
+        `시간표를 분석해 수업 ${busy.length}칸을 뺀 공강 ${free.length}칸을 자동 선택했어요. 틀린 칸은 표에서 직접 고친 뒤 저장하세요.`
+      );
+    } catch {
+      setStatus("시간표 분석 중 오류가 났어요. 칸은 직접 선택해 주세요.");
+    } finally {
+      setOcrBusy(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   }
 
   async function loadMySchedule() {
@@ -440,6 +499,33 @@ export default function App() {
                 <button type="button" onClick={loadMySchedule} style={chipBtn}>내 시간표 불러오기</button>
                 <button type="button" onClick={selectAll} style={chipBtn}>전체 선택</button>
                 <button type="button" onClick={clearSelection} style={chipBtn}>초기화</button>
+              </div>
+
+              <div style={ocrBox}>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleTimetableImage(e.target.files?.[0])}
+                  style={{ display: "none" }}
+                />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>
+                    📷 에브리타임 시간표로 자동 입력
+                  </div>
+                  <div style={{ fontSize: 13, color: "var(--ink-sub)", marginTop: 3, lineHeight: 1.5 }}>
+                    에브리타임에서 '이미지 저장'한 시간표를 올리면 수업 시간을 빼고 공강을 자동 선택해요.
+                    인식이 완벽하지 않을 수 있으니 저장 전 표에서 확인·수정하세요.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={ocrBusy}
+                  style={{ ...primaryBtn, opacity: ocrBusy ? 0.6 : 1, cursor: ocrBusy ? "default" : "pointer" }}
+                >
+                  {ocrBusy ? "분석 중..." : "이미지 올리기"}
+                </button>
               </div>
               <p style={helpText}>
                 칸을 클릭하거나 꾹 눌러 드래그하면 여러 칸을 한 번에 선택할 수 있어요. 다시 지나가면 해제됩니다.
@@ -910,6 +996,18 @@ const helpText = {
   color: "var(--ink-sub)",
   margin: "0 0 12px",
   lineHeight: 1.6,
+};
+
+const ocrBox = {
+  display: "flex",
+  alignItems: "center",
+  gap: 12,
+  padding: 14,
+  marginBottom: 14,
+  background: "var(--rose-soft)",
+  border: "1px solid var(--line)",
+  borderRadius: 14,
+  flexWrap: "wrap",
 };
 
 const emptyBox = {
