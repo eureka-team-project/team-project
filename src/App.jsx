@@ -4,6 +4,44 @@ import { detectBusyCells } from "./everytimeOcr";
 const API_BASE = "https://n64kgto9e6.execute-api.ap-southeast-2.amazonaws.com";
 const DAYS = ["월", "화", "수", "목", "금"];
 
+// 활동(밥/공부/카페)에 맞는 국민대 교내 모임 장소 추천 목록.
+// 지도/검색 API 같은 외부 의존 없이 프론트엔드 상수로 관리한다.
+const CAMPUS_PLACES = {
+  밥: [
+    { name: "학생식당", desc: "종합복지관 1층" },
+    { name: "교직원식당", desc: "종합복지관 1층" },
+    { name: "K-Bob+", desc: "종합복지관 지하 1층" },
+    { name: "버거운버거", desc: "종합복지관 지하 1층" },
+    { name: "써브웨이", desc: "북악관 1층" },
+    { name: "한울식당", desc: "법학관 지하 1층" },
+    { name: "청향 한식당", desc: "법학관 5층" },
+    { name: "청향 양식당", desc: "법학관 5층" },
+    { name: "생활관식당", desc: "생활관 A동 지하 1층" },
+  ],
+  카페: [
+    { name: "플레이스 엔(PLACE N)", desc: "종합복지관 2층" },
+    { name: "카페 미르", desc: "공학관 1층" },
+    { name: "카페 아트리움", desc: "예술관 별동 1층" },
+    { name: "공차", desc: "북악관 1층" },
+    { name: "교내 카페(본부관)", desc: "본부관" },
+    { name: "교내 카페(법학관)", desc: "법학관" },
+    { name: "교내 카페(예술관)", desc: "예술관" },
+  ],
+  공부: [
+    { name: "성곡도서관", desc: "W2 · 중앙도서관" },
+    { name: "제1열람실", desc: "성곡도서관" },
+    { name: "제2열람실", desc: "성곡도서관" },
+    { name: "해동열람실", desc: "성곡도서관" },
+    { name: "금하열람실", desc: "성곡도서관" },
+    { name: "스터디룸", desc: "성곡도서관 · 팀플 (예약 필요)" },
+    { name: "Information Center", desc: "성곡도서관" },
+    { name: "법학도서관", desc: "법학관" },
+    { name: "CPA 열람실", desc: "국제관 B동" },
+    { name: "형설재", desc: "법학관 지하 1층" },
+    { name: "세미나실", desc: "법학관 지하 1층" },
+  ],
+};
+
 // 09:00 ~ 21:00, 30분 단위 (24칸). 각 값은 칸 시작 시각의 "0시 기준 분".
 const SLOTS = Array.from({ length: 24 }, (_, i) => 9 * 60 + i * 30); // 540..1230
 
@@ -46,6 +84,7 @@ export default function App() {
   const [hovered, setHovered] = useState(null); // 현재 마우스를 올린 slotKey
   const [pickedSlot, setPickedSlot] = useState(null); // 신청하려고 클릭한 slotKey
   const [activity, setActivity] = useState("밥"); // "밥" | "공부"
+  const [place, setPlace] = useState(""); // 선택한 교내 모임 장소 이름 (빈 값이면 미지정)
   const [copied, setCopied] = useState(false);
   const [minPeople, setMinPeople] = useState(1); // 겹침 필터 기준 인원
   const [myLoadedNick, setMyLoadedNick] = useState(""); // '내 시간표 불러오기'로 확인한 내 닉네임
@@ -358,18 +397,33 @@ export default function App() {
       ? summary[pickedSlot].members
       : [];
 
-  const activityLabel = activity === "밥" ? "같이 밥 먹기" : "같이 공부하기";
+  // 활동별 표기: 버튼/제목용 라벨과 메시지 마지막 줄 문구
+  const ACTIVITY_LABELS = { 밥: "같이 밥 먹기", 공부: "같이 공부하기", 카페: "카페에서 수다" };
+  const ACTIVITY_CLOSERS = {
+    밥: "같이 식사해요.",
+    공부: "같이 공부해요.",
+    카페: "카페에서 얘기해요.",
+  };
+  const PLACE_PROMPTS = {
+    밥: "식사하기 좋은 교내 장소",
+    공부: "공부하기 좋은 교내 장소",
+    카페: "수다 떨기 좋은 교내 카페",
+  };
+  const activityLabel = ACTIVITY_LABELS[activity];
 
   const roomLink = roomId
     ? `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomId)}`
     : "";
 
+  // 신청 메시지 (백엔드 없이 공유용 텍스트 생성). 방 ID·접속 링크도 함께 담는다.
+  const placeInfo = place ? CAMPUS_PLACES[activity].find((p) => p.name === place) : null;
   const inviteMessage = pickedSlot
     ? `[공강 메이트 찾기] ${activityLabel} 신청!\n` +
       `시간: ${pickedSlot}\n` +
       `가능한 사람: ${pickedMembers.join(", ")}\n` +
       (nickname.trim() ? `신청자: ${nickname.trim()}\n` : "") +
-      `이 시간에 ${activity === "밥" ? "같이 식사해요." : "같이 공부해요."}\n` +
+      (place ? `장소: ${place}${placeInfo?.desc ? ` (${placeInfo.desc})` : ""}\n` : "") +
+      `이 시간에 ${ACTIVITY_CLOSERS[activity]}\n` +
       (roomId ? `\n방 ID: ${roomId}\n접속 링크: ${roomLink}` : "")
     : "";
 
@@ -626,7 +680,7 @@ export default function App() {
             </section>
 
             <section style={cardStyle} className="fade-up">
-              <h2 style={h2Style}>같이 밥 먹기 / 공부하기 신청</h2>
+              <h2 style={h2Style}>같이 밥 먹기 / 공부 / 카페 신청</h2>
               {!pickedSlot ? (
                 <div style={emptyBox}>
                   <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)" }}>시간 칸을 먼저 선택하세요</div>
@@ -646,18 +700,46 @@ export default function App() {
                   <div style={{ display: "flex", gap: 8, margin: "14px 0" }}>
                     <button
                       type="button"
-                      onClick={() => { setActivity("밥"); setCopied(false); }}
+                      onClick={() => { setActivity("밥"); setPlace(""); setCopied(false); }}
                       style={{ ...segBtn, ...(activity === "밥" ? segBtnActive : null) }}
                     >
                       🍚 같이 밥 먹기
                     </button>
                     <button
                       type="button"
-                      onClick={() => { setActivity("공부"); setCopied(false); }}
+                      onClick={() => { setActivity("공부"); setPlace(""); setCopied(false); }}
                       style={{ ...segBtn, ...(activity === "공부" ? segBtnActive : null) }}
                     >
                       📖 같이 공부하기
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => { setActivity("카페"); setPlace(""); setCopied(false); }}
+                      style={{ ...segBtn, ...(activity === "카페" ? segBtnActive : null) }}
+                    >
+                      ☕ 카페에서 수다
+                    </button>
+                  </div>
+                  <div style={{ marginBottom: 14 }}>
+                    <div style={{ fontSize: 13, color: "var(--ink-sub)", marginBottom: 8 }}>
+                      {PLACE_PROMPTS[activity]} (선택):
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      {CAMPUS_PLACES[activity].map((p) => {
+                        const active = place === p.name;
+                        return (
+                          <button
+                            key={`${p.name}|${p.desc}`}
+                            type="button"
+                            title={p.desc}
+                            onClick={() => { setPlace(active ? "" : p.name); setCopied(false); }}
+                            style={{ ...chipBtn, ...(active ? chipBtnActive : null) }}
+                          >
+                            {p.name}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   <pre style={preStyle}>{inviteMessage}</pre>
                   <button type="button" onClick={copyInvite} style={{ ...primaryBtn, width: "100%" }}>
@@ -948,6 +1030,12 @@ const chipBtn = {
   cursor: "pointer",
   fontSize: 13,
   fontWeight: 600,
+};
+
+const chipBtnActive = {
+  background: "var(--rose)",
+  color: "#fff",
+  border: "1px solid var(--rose)",
 };
 
 const dividerStyle = {
